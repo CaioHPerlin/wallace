@@ -22,7 +22,7 @@ To try the device workflow, send a heartbeat with the example MAC address, then 
 
 The token is configured with `API_TOKEN` (API) and the matching value in the firmware's untracked config and the dashboard's `VITE_API_TOKEN`. Health routes and the dashboard WebSocket are open.
 
-Retry behavior remains undecided. Keep endpoint paths, payloads, and message schemas in the OpenAPI contract rather than duplicating them here.
+The [firmware guide](../firmware/README.md) describes offline queuing and retries. Endpoint paths, payloads, and message schemas are defined in the OpenAPI contract.
 
 ## Verify the running stack
 
