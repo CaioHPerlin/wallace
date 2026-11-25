@@ -50,6 +50,10 @@ Preferences preferences;
 bool preferencesReady = false;
 uint8_t savedActuators = AllActuatorsEnabled;
 
+void setActuator(uint8_t pin, bool activeHigh, bool on) {
+  digitalWrite(pin, on == activeHigh ? HIGH : LOW);
+}
+
 int64_t monotonicMs() {
   return esp_timer_get_time() / 1000;
 }
@@ -267,10 +271,11 @@ void updateDisplay(uint32_t state) {
 }  // namespace
 
 void setup() {
+  // Set the inactive level before enabling the output so active-low actuators stay off at boot.
+  setActuator(hardware::LedPin, hardware::LedActiveHigh, false);
   pinMode(hardware::LedPin, OUTPUT);
-  digitalWrite(hardware::LedPin, LOW);
+  setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, false);
   pinMode(hardware::BuzzerPin, OUTPUT);
-  digitalWrite(hardware::BuzzerPin, LOW);
   pinMode(hardware::SensorPin, hardware::SensorActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
   Serial.begin(115200);
 
@@ -306,8 +311,9 @@ void loop() {
 
   const uint32_t flags = actuatorFlags.load();
   const bool alertActive = nowMs < alertUntilMs;
-  digitalWrite(hardware::LedPin, alertActive && (flags & LedEnabled) ? HIGH : LOW);
-  digitalWrite(hardware::BuzzerPin, alertActive && (flags & BuzzerEnabled) ? HIGH : LOW);
+  setActuator(hardware::LedPin, hardware::LedActiveHigh, alertActive && (flags & LedEnabled));
+  setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh,
+              alertActive && (flags & BuzzerEnabled));
   updateDisplay(flags | connectionFlags.load() | (sensor.active() ? ObstaclePresent : 0));
   delay(5);
 }

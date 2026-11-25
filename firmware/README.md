@@ -20,7 +20,7 @@ The prototype uses a classic ESP32 DevKit, a digital infrared obstacle sensor, a
 
 Check the buzzer's voltage and current rating before connecting it directly to GPIO 25. Use GPIO 25 to control a transistor driver if the buzzer requires a separate supply or more current than the GPIO can provide. Share ground with the ESP32 and add a flyback diode for an inductive buzzer. The ESP32 input expects 3.3 V logic. [ESP32 DevKitC user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html)
 
-The default sensor output is `LOW` with an obstacle present. Adjust the sensor trimmer for the required detection distance. If the module is active-high, set `SensorActiveHigh` in `include/HardwareConfig.h`. The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
+The default sensor output is `LOW` with an obstacle present. Adjust the sensor trimmer for the required detection distance. If the module is active-high, set `SensorActiveHigh` in `include/HardwareConfig.h`. The LED and buzzer default to active-high. If either stays on while idle and turns off for one second on a detection, it is active-low: rewire it as shown above, or set `LedActiveHigh` or `BuzzerActiveHigh` to `false` for a module that switches on a `LOW` input, such as a three-pin buzzer module with a PNP driver. The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
 ## Configure, build, and flash
 
