@@ -1,6 +1,6 @@
 # WallAce ESP32 Firmware
 
-The prototype uses a classic ESP32 DevKit, a digital infrared obstacle sensor, an LED, an active buzzer, and an optional SSD1306 OLED. The sensor reports objects within its adjustable range. PlatformIO builds the firmware with the Arduino framework.
+The prototype uses a classic ESP32 DevKit, a digital infrared obstacle sensor, an LED, an active buzzer, and an optional SSD1306 OLED. The sensor reports objects within its adjustable range. The firmware uses the Arduino framework. `wallace/` is an Arduino IDE sketch folder, and PlatformIO builds the same folder.
 
 ## Wiring
 
@@ -20,20 +20,32 @@ The prototype uses a classic ESP32 DevKit, a digital infrared obstacle sensor, a
 
 Check the buzzer's voltage and current rating before connecting it directly to GPIO 25. Use GPIO 25 to control a transistor driver if the buzzer requires a separate supply or more current than the GPIO can provide. Share ground with the ESP32 and add a flyback diode for an inductive buzzer. The ESP32 input expects 3.3 V logic. [ESP32 DevKitC user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html)
 
-The default sensor output is `LOW` with an obstacle present. Adjust the sensor trimmer for the required detection distance. If the module is active-high, set `SensorActiveHigh` in `include/HardwareConfig.h`. The LED and buzzer default to active-high. If either stays on while idle and turns off for one second on a detection, it is active-low: rewire it as shown above, or set `LedActiveHigh` or `BuzzerActiveHigh` to `false` for a module that switches on a `LOW` input, such as a three-pin buzzer module with a PNP driver. The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
+The default sensor output is `LOW` with an obstacle present. Adjust the sensor trimmer for the required detection distance. If the module is active-high, set `SensorActiveHigh` in `wallace/HardwareConfig.h`. The LED and buzzer default to active-high. If either stays on while idle and turns off for one second on a detection, it is active-low: rewire it as shown above, or set `LedActiveHigh` or `BuzzerActiveHigh` to `false` for a module that switches on a `LOW` input, such as a three-pin buzzer module with a PNP driver. The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
 ## Configure, build, and flash
 
-Install [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html). Run these commands from the repository root.
+Start the stack and create the local settings file from the repository root:
 
 ```sh
 docker compose up --build -d
-cp firmware/include/secrets.example.h firmware/include/secrets.h
+cp firmware/wallace/secrets.example.h firmware/wallace/secrets.h
 ```
 
-Edit `firmware/include/secrets.h` with the ESP32's 2.4 GHz Wi-Fi credentials, `http://<computer-LAN-IP>:8080`, and the same `API_TOKEN` as the API. The Compose default is `dev-token`. Use the LAN address of the computer running Compose because `localhost` on the ESP32 points to the board. The local settings file is ignored by Git. A build without it runs the local alarm and leaves networking disabled.
+Edit `firmware/wallace/secrets.h` with the ESP32's 2.4 GHz Wi-Fi credentials, `http://<computer-LAN-IP>:8080`, and the same `API_TOKEN` as the API. The Compose default is `dev-token`. Use the LAN address of the computer running Compose because `localhost` on the ESP32 points to the board. The local settings file is ignored by Git. A build without it runs the local alarm and leaves networking disabled.
 
-Connect the board over USB and run:
+### Arduino IDE
+
+1. In **Boards Manager**, install **esp32 by Espressif Systems** version 2.0.17, the core version PlatformIO uses.
+2. In **Library Manager**, install **Adafruit SSD1306** 2.5.15 with its dependencies and **ArduinoJson** 7.4.2.
+3. Open `firmware/wallace/wallace.ino`. The other files open as tabs.
+4. Select **ESP32 Dev Module** and the board's port, then upload. Hold **BOOT** if the upload stalls at `Connecting...`.
+5. Open the Serial Monitor at 115200 baud.
+
+`wallace.ino` contains no code. `setup()` and `loop()` live in `main.cpp`, which the IDE compiles as plain C++.
+
+### PlatformIO
+
+Install [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html). Connect the board over USB and run from the repository root:
 
 ```sh
 pio run -d firmware
@@ -41,7 +53,9 @@ pio run -d firmware -t upload
 pio device monitor -b 115200
 ```
 
-Use `pio device list` to find the serial port if necessary. Specify it with `--upload-port` for upload or `--port` for the monitor. The serial monitor reports the station MAC, Wi-Fi connection, detections, and request failures. The optional OLED shows sensor, connection, and actuator settings.
+Use `pio device list` to find the serial port if necessary. Specify it with `--upload-port` for upload or `--port` for the monitor.
+
+The serial monitor reports the station MAC, Wi-Fi connection, detections, and request failures. The optional OLED shows sensor, connection, and actuator settings.
 
 ## Device behavior
 

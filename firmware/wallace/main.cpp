@@ -289,7 +289,7 @@ void setup() {
 
   setupDisplay();
   if (WifiSsid[0] == '\0' || ApiToken[0] == '\0' || !String(ApiBaseUrl).startsWith("http://")) {
-    Serial.println("Set Wi-Fi and HTTP API settings in include/secrets.h");
+    Serial.println("Set Wi-Fi and HTTP API settings in wallace/secrets.h");
     return;
   }
   detections = xQueueCreate(DetectionQueueCapacity, sizeof(int64_t));
