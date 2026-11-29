@@ -29,6 +29,12 @@ var schemaStatements = []string{
 		device_id text NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
 		ts        bigint NOT NULL
 	)`,
+	`ALTER TABLE devices
+		ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'normal',
+		ADD COLUMN IF NOT EXISTS alarm_revision bigint NOT NULL DEFAULT 0,
+		ADD COLUMN IF NOT EXISTS applied_alarm_revision bigint,
+		ADD COLUMN IF NOT EXISTS alarm_active boolean NOT NULL DEFAULT false`,
+	`ALTER TABLE detections ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'detection'`,
 }
 
 type Postgres struct {

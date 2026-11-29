@@ -106,6 +106,8 @@ Exemplo de mensagem enviada pela API:
 {
   "type": "detection",
   "device_id": "A4:CF:12:34:56:78",
+  "id": "47cab92e-52eb-4603-b071-d6b073eb83a9",
+  "kind": "detection",
   "ts": 1732300000
 }
 ```
@@ -125,6 +127,6 @@ socket.addEventListener("close", () => console.log("WebSocket desconectado"));
 
 Com a conexão aberta, envie uma detecção pela operação `POST /api/devices/{device_id}/detections` no Swagger, após autorizar o token. A mensagem aparecerá no console e o evento ficará no histórico. Ao terminar a observação, execute `socket.close()`.
 
-O WebSocket não oferece confirmação nem replay de eventos: mensagens podem ser perdidas durante uma desconexão ou quando o cliente não acompanha o envio. Para recuperar o histórico, consulte `GET /api/devices/{device_id}/detections`, usando `limit` e `offset`. O dashboard atual abre a conexão ao carregar a página e ainda não reconecta automaticamente; se ela cair, recarregue a página e abra o histórico do dispositivo.
+WebSocket delivery is best effort. The dashboard reconnects and refreshes the selected device's history. Clients can retrieve persisted history with `GET /api/devices/{device_id}/detections` using `limit` and `offset`.
 
 O contrato das mensagens está na extensão `x-websockets` do [OpenAPI](docs/api.yaml). O Swagger tem uma seção explicativa para o WebSocket; os botões **Execute** das operações HTTP não abrem essa conexão.

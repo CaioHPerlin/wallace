@@ -26,6 +26,11 @@ type fakeStore struct {
 	createErr      error
 	renameCalled   bool
 	heartbeatCalls int
+	alarmReport    *database.AlarmReport
+	rearmErr       error
+	rearmRevision  int64
+	clearedDevice  string
+	clearErr       error
 }
 
 func (f *fakeStore) ListDevices(context.Context) ([]database.Device, error) {
@@ -48,12 +53,22 @@ func (f *fakeStore) UpdateConfig(_ context.Context, _ string, cfg database.Devic
 	if f.configErr != nil {
 		return database.DeviceConfig{}, f.configErr
 	}
+	if cfg.Mode == "" {
+		cfg.Mode = f.config.Mode
+	}
+	f.config = cfg
 	return cfg, nil
 }
 
-func (f *fakeStore) RecordHeartbeat(context.Context, string) error {
+func (f *fakeStore) RecordHeartbeat(_ context.Context, _ string, alarm *database.AlarmReport) error {
 	f.heartbeatCalls++
+	f.alarmReport = alarm
 	return f.heartbeatErr
+}
+
+func (f *fakeStore) RearmAlarm(_ context.Context, _ string, revision int64) error {
+	f.rearmRevision = revision
+	return f.rearmErr
 }
 
 func (f *fakeStore) GetStatus(context.Context, string) (database.DeviceStatus, error) {
@@ -64,18 +79,23 @@ func (f *fakeStore) ListDetections(context.Context, string, int, int) ([]databas
 	return f.detections, f.detectionsErr
 }
 
-func (f *fakeStore) CreateDetection(_ context.Context, _ string, ts int64) (database.Detection, error) {
+func (f *fakeStore) CreateDetection(_ context.Context, _ string, ts int64, kind string) (database.Detection, error) {
 	if f.createErr != nil {
 		return database.Detection{}, f.createErr
 	}
-	return database.Detection{ID: "det-1", TS: ts}, nil
+	return database.Detection{ID: "det-1", TS: ts, Kind: kind}, nil
+}
+
+func (f *fakeStore) ClearDetections(_ context.Context, deviceID string) error {
+	f.clearedDevice = deviceID
+	return f.clearErr
 }
 
 type fakeNotifier struct {
-	events []DashboardDetectionEvent
+	events []DashboardEvent
 }
 
-func (f *fakeNotifier) Broadcast(event DashboardDetectionEvent) {
+func (f *fakeNotifier) Broadcast(event DashboardEvent) {
 	f.events = append(f.events, event)
 }
 
@@ -127,7 +147,7 @@ func TestDeviceRoutesRequireToken(t *testing.T) {
 
 func TestListDevices(t *testing.T) {
 	store := &fakeStore{
-		devices: []database.Device{{ID: "A4:CF:12:34:56:78", Name: "Front door", Online: true}},
+		devices: []database.Device{{ID: "A4:CF:12:34:56:78", Name: "Front door", DeviceStatus: database.DeviceStatus{Online: true}}},
 	}
 	router := newTestRouter(store, &fakeNotifier{})
 
@@ -172,7 +192,7 @@ func TestCreateDetection(t *testing.T) {
 		t.Fatalf("broadcast events = %d, want 1", len(notifier.events))
 	}
 	event := notifier.events[0]
-	if event.Type != "detection" || event.DeviceID != "A4:CF:12:34:56:78" || event.TS != 1732300000 {
+	if event.Type != "detection" || event.DeviceID != "A4:CF:12:34:56:78" || event.TS != 1732300000 || event.Kind != database.KindDetection || event.ID != "det-1" {
 		t.Fatalf("unexpected event: %+v", event)
 	}
 }
@@ -205,5 +225,47 @@ func TestHeartbeat(t *testing.T) {
 	}
 	if store.heartbeatCalls != 1 {
 		t.Fatalf("heartbeat calls = %d, want 1", store.heartbeatCalls)
+	}
+}
+
+func TestAlarmCommandsAndReports(t *testing.T) {
+	store := &fakeStore{config: database.DeviceConfig{Mode: database.ModeContinuous}}
+	notifier := &fakeNotifier{}
+	router := newTestRouter(store, notifier)
+	const path = "/api/devices/prototype"
+	request := func(method, route, body string, expected int) {
+		t.Helper()
+		response := doRequest(t, router, method, path+route, body, testToken)
+		if response.Code != expected {
+			t.Fatalf("%s %s = %d, want %d (%s)", method, route, response.Code, expected, response.Body)
+		}
+	}
+	request(nethttp.MethodPut, "/config", `{"led_enabled":false,"buzzer_enabled":true}`, 200)
+	if store.config.Mode != database.ModeContinuous || store.config.LEDEnabled {
+		t.Fatalf("unexpected config: %+v", store.config)
+	}
+	request(nethttp.MethodPut, "/config", `{"mode":"other"}`, 400)
+	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true}`, 400)
+	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true,"alarm_revision":3}`, 200)
+	if store.alarmReport == nil || !store.alarmReport.Active || store.alarmReport.Revision != 3 {
+		t.Fatalf("unexpected report: %+v", store.alarmReport)
+	}
+	request(nethttp.MethodPost, "/alarm/rearm", `{"alarm_revision":3}`, 204)
+	if store.rearmRevision != 3 {
+		t.Fatalf("requested revision = %d", store.rearmRevision)
+	}
+	store.rearmErr = database.ErrAlarmNotRearmable
+	request(nethttp.MethodPost, "/alarm/rearm", `{"alarm_revision":3}`, 409)
+	request(nethttp.MethodPost, "/detections", `{"ts":1234,"kind":"alarm_active"}`, 201)
+	if event := notifier.events[len(notifier.events)-1]; event.Kind != database.KindAlarmActive {
+		t.Fatalf("unexpected alarm update: %+v", event)
+	}
+	request(nethttp.MethodDelete, "/detections", ``, 204)
+	if store.clearedDevice != "prototype" || notifier.events[len(notifier.events)-1].Type != "detections_cleared" {
+		t.Fatalf("unexpected clear: %q %+v", store.clearedDevice, notifier.events)
+	}
+	unauthenticated := doRequest(t, router, nethttp.MethodDelete, path+"/detections", "", "")
+	if unauthenticated.Code != nethttp.StatusUnauthorized {
+		t.Fatalf("unauthenticated clear returned %d", unauthenticated.Code)
 	}
 }

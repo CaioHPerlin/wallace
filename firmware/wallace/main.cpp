@@ -10,6 +10,7 @@
 
 #include <atomic>
 
+#include "AlarmState.h"
 #include "DetectionClock.h"
 #include "DetectionInput.h"
 #include "HardwareConfig.h"
@@ -21,14 +22,18 @@
 #endif
 
 namespace {
-constexpr int64_t AlertDurationMs = 1000;
 constexpr int64_t ConfigIntervalMs = 4000;
 constexpr int64_t HeartbeatIntervalMs = 20000;
+constexpr int64_t HeartbeatRetryMs = 1000;
 constexpr int64_t WiFiRetryMs = 10000;
 constexpr int64_t DetectionRetryMs = 5000;
 constexpr int64_t EarliestUnixSeconds = 1577836800;
 constexpr uint16_t HttpTimeoutMs = 1500;
 constexpr unsigned DetectionQueueCapacity = 32;
+
+constexpr uint8_t BuzzerMode = !hardware::BuzzerActiveHigh && hardware::BuzzerOpenDrain
+                                   ? OUTPUT_OPEN_DRAIN
+                                   : OUTPUT;
 
 constexpr uint32_t LedEnabled = 1 << 0;
 constexpr uint32_t BuzzerEnabled = 1 << 1;
@@ -36,19 +41,50 @@ constexpr uint32_t AllActuatorsEnabled = LedEnabled | BuzzerEnabled;
 constexpr uint32_t WiFiConnected = 1 << 2;
 constexpr uint32_t ApiReachable = 1 << 3;
 constexpr uint32_t ObstaclePresent = 1 << 4;
+constexpr uint32_t ContinuousMode = 1 << 5;
+
+struct DeviceSettings {
+  uint32_t flags;
+  uint32_t revision;
+};
+
+struct AlarmStatus {
+  bool active;
+  uint32_t revision;
+
+  bool operator!=(const AlarmStatus& other) const {
+    return active != other.active || revision != other.revision;
+  }
+};
 
 DetectionInput sensor(hardware::SensorActiveHigh);
 Adafruit_SSD1306 display(hardware::OledWidth, hardware::OledHeight, &Wire, -1);
 bool displayReady = false;
 uint32_t lastDisplayState = UINT32_MAX;
-int64_t alertUntilMs = 0;
+AlarmState alarmState;
 
 QueueHandle_t detections = nullptr;
-std::atomic<uint32_t> actuatorFlags{AllActuatorsEnabled};
 std::atomic<uint32_t> connectionFlags{0};
 Preferences preferences;
 bool preferencesReady = false;
-uint8_t savedActuators = AllActuatorsEnabled;
+DeviceSettings savedSettings{AllActuatorsEnabled, 0};
+DeviceSettings settings = savedSettings;
+AlarmStatus alarmStatus{false, 0};
+portMUX_TYPE deviceStateLock = portMUX_INITIALIZER_UNLOCKED;
+
+DeviceSettings readSettings() {
+  portENTER_CRITICAL(&deviceStateLock);
+  const DeviceSettings value = settings;
+  portEXIT_CRITICAL(&deviceStateLock);
+  return value;
+}
+
+AlarmStatus readAlarmStatus() {
+  portENTER_CRITICAL(&deviceStateLock);
+  const AlarmStatus value = alarmStatus;
+  portEXIT_CRITICAL(&deviceStateLock);
+  return value;
+}
 
 void setActuator(uint8_t pin, bool activeHigh, bool on) {
   digitalWrite(pin, on == activeHigh ? HIGH : LOW);
@@ -96,7 +132,7 @@ int apiRequest(const String& url, const char* body, String* response, DetectionC
   return status;
 }
 
-void applyActuatorConfig(const String& response) {
+void applyDeviceConfig(const String& response) {
   JsonDocument config;
   if (deserializeJson(config, response) || !config["led_enabled"].is<bool>() ||
       !config["buzzer_enabled"].is<bool>()) {
@@ -104,22 +140,39 @@ void applyActuatorConfig(const String& response) {
     return;
   }
 
-  uint8_t flags = 0;
+  const bool legacy = config["mode"].isNull() && config["alarm_revision"].isNull();
+  const char* mode = config["mode"] | "";
+  const bool continuous = strcmp(mode, "continuous") == 0;
+  if (!legacy && ((!continuous && strcmp(mode, "normal") != 0) ||
+                  !config["alarm_revision"].is<uint32_t>())) {
+    Serial.println("Invalid alarm config");
+    return;
+  }
+
+  uint32_t flags = continuous ? ContinuousMode : 0;
   if (config["led_enabled"].as<bool>()) {
     flags |= LedEnabled;
   }
   if (config["buzzer_enabled"].as<bool>()) {
     flags |= BuzzerEnabled;
   }
-  if (actuatorFlags.exchange(flags) != flags) {
-    Serial.printf("Config updated: LED %s, buzzer %s\n", flags & LedEnabled ? "on" : "off",
-                  flags & BuzzerEnabled ? "on" : "off");
+  const auto revision = legacy ? 0 : config["alarm_revision"].as<uint32_t>();
+  const DeviceSettings next{flags, revision};
+  const DeviceSettings previous = readSettings();
+  portENTER_CRITICAL(&deviceStateLock);
+  settings = next;
+  portEXIT_CRITICAL(&deviceStateLock);
+  if (previous.flags != flags || previous.revision != revision) {
+    Serial.printf("Config updated: mode %s, revision %lu, LED %s, buzzer %s\n",
+                  continuous ? "continuous" : "normal", static_cast<unsigned long>(revision),
+                  flags & LedEnabled ? "on" : "off", flags & BuzzerEnabled ? "on" : "off");
   }
-  if (preferencesReady && flags != savedActuators) {
-    if (preferences.putUChar("actuators", flags) == sizeof(flags)) {
-      savedActuators = flags;
+  if (preferencesReady && (savedSettings.flags != flags || savedSettings.revision != revision)) {
+    const uint32_t stored[] = {flags, revision};
+    if (preferences.putBytes("settings", stored, sizeof(stored)) == sizeof(stored)) {
+      savedSettings = next;
     } else {
-      Serial.println("Could not save actuator config");
+      Serial.println("Could not save device config");
     }
   }
 }
@@ -139,6 +192,10 @@ void networkTask(void*) {
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    Serial.printf("Wi-Fi station disconnected (reason %u)\n",
+                  static_cast<unsigned>(info.wifi_sta_disconnected.reason));
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.begin(WifiSsid, WifiPassword);
   const String deviceId = WiFi.macAddress();
   const String deviceUrl = baseUrl + "/api/devices/" + deviceId;
@@ -155,10 +212,14 @@ void networkTask(void*) {
   int64_t nextConfigPoll = 0;
   int64_t nextDetectionAttempt = 0;
   int64_t pendingTimestamp = 0;
+  int64_t nextHeartbeatAttempt = 0;
+  AlarmStatus lastReported{false, 0};
+  AlarmReports reports;
 
   for (;;) {
     const int64_t nowMs = monotonicMs();
     if (WiFi.status() != WL_CONNECTED) {
+      reports.reset();
       if (wasConnected) {
         Serial.println("Wi-Fi disconnected");
         connectionFlags.store(0);
@@ -182,15 +243,11 @@ void networkTask(void*) {
       }
       wasConnected = true;
       nextHeartbeat = nowMs;
+      nextHeartbeatAttempt = nowMs;
       nextConfigPoll = nowMs;
       nextDetectionAttempt = nowMs;
     }
 
-    if (nowMs >= nextHeartbeat) {
-      nextHeartbeat = nowMs + HeartbeatIntervalMs;
-      const int status = apiRequest(heartbeatUrl, "", nullptr, clock);
-      recordRequestStatus("Heartbeat", status, status == HTTP_CODE_OK);
-    }
     const int64_t configNow = monotonicMs();
     if (configNow >= nextConfigPoll) {
       nextConfigPoll = configNow + ConfigIntervalMs;
@@ -198,8 +255,23 @@ void networkTask(void*) {
       const int status = apiRequest(configUrl, nullptr, &response, clock);
       recordRequestStatus("Config poll", status, status == HTTP_CODE_OK);
       if (status == HTTP_CODE_OK) {
-        applyActuatorConfig(response);
+        applyDeviceConfig(response);
       }
+    }
+
+    const AlarmStatus report = readAlarmStatus();
+    const int64_t heartbeatNow = monotonicMs();
+    if (heartbeatNow >= nextHeartbeatAttempt && (heartbeatNow >= nextHeartbeat || report != lastReported)) {
+      char body[80];
+      snprintf(body, sizeof(body), "{\"alarm_active\":%s,\"alarm_revision\":%lu}",
+               report.active ? "true" : "false", static_cast<unsigned long>(report.revision));
+      const int status = apiRequest(heartbeatUrl, body, nullptr, clock);
+      recordRequestStatus("Heartbeat", status, status == HTTP_CODE_OK);
+      if (status == HTTP_CODE_OK) {
+        lastReported = report;
+        nextHeartbeat = heartbeatNow + HeartbeatIntervalMs;
+      }
+      nextHeartbeatAttempt = monotonicMs() + (status == HTTP_CODE_OK ? 0 : HeartbeatRetryMs);
     }
 
     refreshSntpClock(clock);
@@ -225,6 +297,17 @@ void networkTask(void*) {
       } else {
         nextDetectionAttempt = monotonicMs() + DetectionRetryMs;
       }
+    }
+    const auto current = readAlarmStatus();
+    const auto config = readSettings();
+    const int64_t reportAt = monotonicMs();
+    const bool reporting = current.active && (config.flags & ContinuousMode) && current.revision == config.revision;
+    if (reports.due(reportAt, reporting, current.revision) && clock.ready()) {
+      char body[80];
+      snprintf(body, sizeof(body), "{\"ts\":%lld,\"kind\":\"alarm_active\"}",
+               static_cast<long long>(clock.timestampAt(reportAt)));
+      const int status = apiRequest(detectionUrl, body, nullptr, clock);
+      recordRequestStatus("Alarm update", status, status == HTTP_CODE_CREATED);
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -271,18 +354,25 @@ void updateDisplay(uint32_t state) {
 }  // namespace
 
 void setup() {
-  // Set the inactive level before enabling the output so active-low actuators stay off at boot.
+  // Load the idle levels before enabling either output.
   setActuator(hardware::LedPin, hardware::LedActiveHigh, false);
   pinMode(hardware::LedPin, OUTPUT);
   setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, false);
-  pinMode(hardware::BuzzerPin, OUTPUT);
+  pinMode(hardware::BuzzerPin, BuzzerMode);
   pinMode(hardware::SensorPin, hardware::SensorActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
   Serial.begin(115200);
 
   preferencesReady = preferences.begin("wallace", false);
   if (preferencesReady) {
-    savedActuators = preferences.getUChar("actuators", AllActuatorsEnabled) & AllActuatorsEnabled;
-    actuatorFlags.store(savedActuators);
+    uint32_t stored[] = {AllActuatorsEnabled, 0};
+    if (preferences.getBytesLength("settings") == sizeof(stored) &&
+        preferences.getBytes("settings", stored, sizeof(stored)) == sizeof(stored)) {
+      savedSettings = {stored[0] & (AllActuatorsEnabled | ContinuousMode), stored[1]};
+    } else {
+      savedSettings.flags = preferences.getUChar("actuators", AllActuatorsEnabled) & AllActuatorsEnabled;
+    }
+    settings = savedSettings;
+    alarmStatus.revision = savedSettings.revision;
   } else {
     Serial.println("Actuator settings storage unavailable");
   }
@@ -301,19 +391,26 @@ void setup() {
 
 void loop() {
   const int64_t nowMs = monotonicMs();
-  if (sensor.update(digitalRead(hardware::SensorPin) == HIGH, nowMs)) {
-    alertUntilMs = nowMs + AlertDurationMs;
+  const DeviceSettings config = readSettings();
+  const uint32_t flags = config.flags;
+  const bool levelHigh = digitalRead(hardware::SensorPin) == HIGH;
+  const bool detected = sensor.update(levelHigh, nowMs);
+  if (alarmState.update(nowMs, flags & ContinuousMode, config.revision,
+                   levelHigh != hardware::SensorActiveHigh, detected)) {
     Serial.println("Obstacle detected");
     if (detections != nullptr && xQueueSend(detections, &nowMs, 0) != pdTRUE) {
       Serial.println("Detection discarded: queue full");
     }
   }
 
-  const uint32_t flags = actuatorFlags.load();
-  const bool alertActive = nowMs < alertUntilMs;
-  setActuator(hardware::LedPin, hardware::LedActiveHigh, alertActive && (flags & LedEnabled));
-  setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh,
-              alertActive && (flags & BuzzerEnabled));
+  const bool normalAlert = alarmState.normalAlert(nowMs);
+  const bool ledOn = (normalAlert || alarmState.active()) && (flags & LedEnabled);
+  const bool buzzerOn = alarmState.buzzerPulse(nowMs) || (normalAlert && (flags & BuzzerEnabled));
+  setActuator(hardware::LedPin, hardware::LedActiveHigh, ledOn);
+  setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, buzzerOn);
+  portENTER_CRITICAL(&deviceStateLock);
+  alarmStatus = {alarmState.active(), config.revision};
+  portEXIT_CRITICAL(&deviceStateLock);
   updateDisplay(flags | connectionFlags.load() | (sensor.active() ? ObstaclePresent : 0));
   delay(5);
 }

@@ -1,0 +1,115 @@
+export type Language = 'pt-BR' | 'en-US';
+
+export const languageStorageKey = 'wallace.language';
+
+const english = {
+  pageTitle: 'WallAce · Motion security',
+  description: 'WallAce motion alarm dashboard',
+  home: 'WallAce home',
+  language: 'Dashboard language',
+  caption: 'MOTION SECURITY',
+  yourSensors: 'YOUR SENSORS',
+  devices: 'Devices',
+  intro: 'Motion history and actuator controls for every connected sensor.',
+  apiUnavailable: 'Unable to reach the API',
+  gettingReady: 'GETTING READY',
+  noSensors: 'No sensors connected yet.',
+  setup:
+    'Devices appear here after their first heartbeat. Flash the ESP32 firmware to get started.',
+  footerName: 'WallAce Motion Security',
+  footerCaption: 'Built for a little more peace of mind.',
+  details: (name: string) => `Details for ${name}`,
+  online: 'Online',
+  offline: 'Offline',
+  clearHistory: 'Clear history',
+  confirmClear: (name: string) => `Clear the history for ${name}?`,
+  alarmActive: 'Alarm active',
+  rearm: 'Rearm alarm',
+  rearming: 'Rearming…',
+  mode: 'Mode',
+  normal: 'Normal',
+  continuous: 'Continuous detection',
+  buzzer: 'Buzzer',
+  lastHeartbeat: 'Last heartbeat',
+  never: 'never',
+  buzzerNote: 'The buzzer sounds when the alarm is active.',
+  updateNote: 'Update the device firmware to enable Continuous detection.',
+  reconnectNote: 'Settings apply when the device reconnects.',
+  recentDetections: 'Recent detections',
+  noDetections: 'No detections yet.',
+  detection: 'Detection',
+  saveError: 'Unable to save device settings.',
+  renameError: 'Unable to rename the device.',
+  clearError: 'Unable to clear the detection history.',
+  rearmError: 'Unable to rearm the alarm.',
+};
+
+export type DashboardCopy = typeof english;
+
+export const dashboardCopy: Record<Language, DashboardCopy> = {
+  'en-US': english,
+  'pt-BR': {
+    pageTitle: 'WallAce · Alarme de movimento',
+    description: 'Painel do alarme de movimento WallAce',
+    home: 'Página inicial do WallAce',
+    language: 'Idioma do dashboard',
+    caption: 'ALARME DE MOVIMENTO',
+    yourSensors: 'SEUS SENSORES',
+    devices: 'Dispositivos',
+    intro: 'Histórico de detecções e controles de LED e buzzer para cada sensor conectado.',
+    apiUnavailable: 'Não foi possível conectar à API',
+    gettingReady: 'CONFIGURAÇÃO',
+    noSensors: 'Nenhum sensor conectado.',
+    setup:
+      'Os dispositivos aparecem após enviar o primeiro sinal. Grave o firmware no ESP32 para começar.',
+    footerName: 'WallAce · Alarme de movimento',
+    footerCaption: 'Mais tranquilidade para o seu dia.',
+    details: (name) => `Detalhes de ${name}`,
+    online: 'Online',
+    offline: 'Offline',
+    clearHistory: 'Limpar histórico',
+    confirmClear: (name) => `Apagar o histórico de ${name}?`,
+    alarmActive: 'Alarme ativo',
+    rearm: 'Rearmar alarme',
+    rearming: 'Rearmando…',
+    mode: 'Modo',
+    normal: 'Normal',
+    continuous: 'Detecção constante',
+    buzzer: 'Buzzer',
+    lastHeartbeat: 'Último sinal',
+    never: 'nunca',
+    buzzerNote: 'O buzzer toca quando o alarme está ativo.',
+    updateNote: 'Atualize o firmware do dispositivo para habilitar a Detecção constante.',
+    reconnectNote: 'As configurações serão aplicadas quando o dispositivo se reconectar.',
+    recentDetections: 'Detecções recentes',
+    noDetections: 'Nenhuma detecção registrada.',
+    detection: 'Detecção',
+    saveError: 'Não foi possível salvar as configurações do dispositivo.',
+    renameError: 'Não foi possível renomear o dispositivo.',
+    clearError: 'Não foi possível limpar o histórico de detecções.',
+    rearmError: 'Não foi possível rearmar o alarme.',
+  },
+};
+
+export function resolveLanguage(
+  saved: string | null,
+  browserLanguages: readonly string[],
+): Language {
+  if (saved === 'pt-BR' || saved === 'en-US') return saved;
+  for (const locale of browserLanguages) {
+    const primary = locale.toLowerCase().split('-')[0];
+    if (primary === 'pt') return 'pt-BR';
+    if (primary === 'en') return 'en-US';
+  }
+  return 'en-US';
+}
+
+export function initialLanguage(): Language {
+  let saved = null;
+  try {
+    saved = window.localStorage.getItem(languageStorageKey);
+  } catch {
+    // Storage can be unavailable in embedded or private sessions.
+  }
+  return resolveLanguage(saved, navigator.languages);
+}

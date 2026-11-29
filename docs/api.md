@@ -26,4 +26,4 @@ The [firmware guide](../firmware/README.md) describes offline queuing and retrie
 
 ## Verify the running stack
 
-With Compose running, execute `cd api && go test -tags=integration ./integration` to check that the dashboard, Swagger UI, OpenAPI file, and API routes reach the correct service. Set `API_TOKEN` in the test environment to also check authenticated access. For the default local stack, use `API_TOKEN=dev-token go test -tags=integration ./integration`. Set `WALLACE_BASE_URL` to test a different gateway URL.
+With Compose running, execute `cd api && go test -tags=integration ./integration` to check that the dashboard, Swagger UI, OpenAPI file, and API routes reach the correct service. Set `API_TOKEN` to exercise authenticated requests and the alarm flow. The alarm test writes generated devices and detections, so run it on a test database. Set `WALLACE_BASE_URL` to test a different gateway URL.

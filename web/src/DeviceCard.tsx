@@ -1,62 +1,103 @@
 import { useState } from 'react';
-import type { Detection, Device, DeviceConfig } from './types';
+import { dashboardCopy } from './language';
+import type { Language } from './language';
+import type { Detection, DetectionMode, Device, DeviceConfigUpdate } from './types';
 
 interface DeviceCardProps {
   device: Device;
+  language: Language;
   detections: Detection[];
   selected: boolean;
   onSelect: (deviceId: string) => void;
   onRename: (deviceId: string, name: string) => Promise<void>;
-  onUpdateConfig: (deviceId: string, config: DeviceConfig) => void;
+  onUpdateConfig: (deviceId: string, config: DeviceConfigUpdate) => Promise<void>;
+  onClearHistory: (deviceId: string) => Promise<void>;
+  onRearm: (deviceId: string, revision: number) => Promise<void>;
 }
 
-function formatTimestamp(ts: number | null): string {
-  if (ts === null) return 'never';
-  return new Date(ts * 1000).toLocaleTimeString();
-}
+type ActionError = 'saveError' | 'renameError' | 'clearError' | 'rearmError';
 
 export default function DeviceCard({
   device,
+  language,
   detections,
   selected,
   onSelect,
   onRename,
   onUpdateConfig,
+  onClearHistory,
+  onRearm,
 }: DeviceCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(device.name);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [rearming, setRearming] = useState(false);
+  const [actionError, setActionError] = useState<ActionError | null>(null);
 
+  const copy = dashboardCopy[language];
   const displayName = device.name || device.device_id;
+  const continuous = device.mode === 'continuous';
+  const rearmPending = rearming || device.rearm_pending;
+  const formatTimestamp = (ts: number | null) =>
+    ts === null ? copy.never : new Date(ts * 1000).toLocaleTimeString(language);
 
   const submitRename = async () => {
     setEditing(false);
     const next = draft.trim();
     if (next === displayName || next === '') return;
-    await onRename(device.device_id, next);
+    setActionError(null);
+    try {
+      await onRename(device.device_id, next);
+    } catch {
+      setActionError('renameError');
+    }
   };
 
-  const toggle = (key: 'led_enabled' | 'buzzer_enabled') => {
-    onUpdateConfig(device.device_id, {
-      led_enabled: device.led_enabled,
-      buzzer_enabled: device.buzzer_enabled,
-      [key]: !device[key],
-    });
+  const saveConfig = async (changes: Partial<DeviceConfigUpdate>) => {
+    setSavingConfig(true);
+    setActionError(null);
+    try {
+      await onUpdateConfig(device.device_id, {
+        led_enabled: device.led_enabled,
+        buzzer_enabled: device.buzzer_enabled,
+        ...changes,
+      });
+    } catch {
+      setActionError('saveError');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const clearHistory = async () => {
+    if (!window.confirm(copy.confirmClear(displayName))) return;
+    setClearing(true);
+    setActionError(null);
+    try {
+      await onClearHistory(device.device_id);
+    } catch {
+      setActionError('clearError');
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const rearm = async () => {
+    setRearming(true);
+    setActionError(null);
+    try {
+      await onRearm(device.device_id, device.alarm_revision);
+    } catch {
+      setActionError('rearmError');
+    } finally {
+      setRearming(false);
+    }
   };
 
   return (
     <article className={`device-card${selected ? ' is-selected' : ''}`}>
-      <div
-        className="device-main"
-        role="button"
-        tabIndex={0}
-        onClick={() => onSelect(device.device_id)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onSelect(device.device_id);
-          }
-        }}
-      >
+      <div className="device-main" onClick={() => onSelect(device.device_id)}>
         <span className={`status-dot ${device.online ? 'status-online' : 'status-offline'}`} />
         <span className="device-identity">
           {editing ? (
@@ -89,23 +130,81 @@ export default function DeviceCard({
               >
                 {displayName}
               </button>
-              <span className="device-id">{device.device_id}</span>
+              <button
+                type="button"
+                className="device-id device-select"
+                aria-expanded={selected}
+                aria-label={copy.details(displayName)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelect(device.device_id);
+                }}
+              >
+                {device.device_id}
+              </button>
             </>
           )}
         </span>
-        <span className={`device-state ${device.online ? 'is-online' : 'is-offline'}`}>
-          {device.online ? 'online' : 'offline'}
-        </span>
+        <div className="device-actions">
+          <span className={`device-state ${device.online ? 'is-online' : 'is-offline'}`}>
+            {device.online ? copy.online : copy.offline}
+          </span>
+          <button
+            type="button"
+            className="history-clear"
+            aria-label={copy.clearHistory}
+            title={copy.clearHistory}
+            disabled={clearing}
+            onClick={(event) => {
+              event.stopPropagation();
+              void clearHistory();
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6" />
+            </svg>
+          </button>
+        </div>
       </div>
+
+      {continuous && device.alarm_active && (
+        <div className="device-alarm">
+          <span>{copy.alarmActive}</span>
+          <button
+            type="button"
+            disabled={!device.online || rearmPending}
+            onClick={() => void rearm()}
+          >
+            {rearmPending ? copy.rearming : copy.rearm}
+          </button>
+        </div>
+      )}
+      {actionError && (
+        <p className="device-action-error" role="alert">
+          {copy[actionError]}
+        </p>
+      )}
 
       {selected && (
         <div className="device-details">
           <div className="device-controls">
+            <label className="device-mode">
+              <span>{copy.mode}</span>
+              <select
+                value={device.mode ?? 'normal'}
+                disabled={!device.alarm_supported || savingConfig}
+                onChange={(event) => void saveConfig({ mode: event.target.value as DetectionMode })}
+              >
+                <option value="normal">{copy.normal}</option>
+                <option value="continuous">{copy.continuous}</option>
+              </select>
+            </label>
             <label className="toggle">
               <input
                 type="checkbox"
                 checked={device.led_enabled}
-                onChange={() => toggle('led_enabled')}
+                disabled={savingConfig}
+                onChange={() => void saveConfig({ led_enabled: !device.led_enabled })}
               />
               <span>LED</span>
             </label>
@@ -113,23 +212,34 @@ export default function DeviceCard({
               <input
                 type="checkbox"
                 checked={device.buzzer_enabled}
-                onChange={() => toggle('buzzer_enabled')}
+                disabled={savingConfig || continuous}
+                onChange={() => void saveConfig({ buzzer_enabled: !device.buzzer_enabled })}
               />
-              <span>Buzzer</span>
+              <span>{copy.buzzer}</span>
             </label>
             <span className="device-heartbeat">
-              Last heartbeat: {formatTimestamp(device.last_heartbeat)}
+              {copy.lastHeartbeat}: {formatTimestamp(device.last_heartbeat)}
             </span>
           </div>
+          {continuous && <p className="device-mode-note">{copy.buzzerNote}</p>}
+          {!device.alarm_supported && <p className="device-mode-note">{copy.updateNote}</p>}
+          {!device.online && <p className="device-mode-note">{copy.reconnectNote}</p>}
 
           <div className="detection-list">
-            <h3>Recent detections</h3>
+            <h3>{copy.recentDetections}</h3>
             {detections.length === 0 ? (
-              <p className="empty">No detections yet.</p>
+              <p className="empty">{copy.noDetections}</p>
             ) : (
               <ul>
                 {detections.map((detection) => (
-                  <li key={detection.id}>{formatTimestamp(detection.ts)}</li>
+                  <li key={detection.id}>
+                    <span>
+                      {detection.kind === 'alarm_active' ? copy.alarmActive : copy.detection}
+                    </span>
+                    <time dateTime={new Date(detection.ts * 1000).toISOString()}>
+                      {formatTimestamp(detection.ts)}
+                    </time>
+                  </li>
                 ))}
               </ul>
             )}

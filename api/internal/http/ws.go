@@ -9,14 +9,16 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-type DashboardDetectionEvent struct {
+type DashboardEvent struct {
 	Type     string `json:"type"`
 	DeviceID string `json:"device_id"`
-	TS       int64  `json:"ts"`
+	ID       string `json:"id,omitempty"`
+	TS       int64  `json:"ts,omitempty"`
+	Kind     string `json:"kind,omitempty"`
 }
 
 type DetectionNotifier interface {
-	Broadcast(DashboardDetectionEvent)
+	Broadcast(DashboardEvent)
 }
 
 type wsClient struct {
@@ -37,10 +39,10 @@ func NewHub() *Hub {
 	return &Hub{clients: make(map[*wsClient]struct{})}
 }
 
-func (h *Hub) Broadcast(event DashboardDetectionEvent) {
+func (h *Hub) Broadcast(event DashboardEvent) {
 	payload, err := json.Marshal(event)
 	if err != nil {
-		log.Printf("marshal detection event: %v", err)
+		log.Printf("marshal dashboard event: %v", err)
 		return
 	}
 

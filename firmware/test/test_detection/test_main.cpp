@@ -2,6 +2,7 @@
 
 #include "DetectionClock.h"
 #include "DetectionInput.h"
+#include "HardwareConfig.h"
 
 void setUp() {}
 void tearDown() {}
@@ -40,6 +41,20 @@ void activeHighCanBeConfigured() {
   TEST_ASSERT_TRUE(sensor.update(true, 70));
 }
 
+void prototypeDetectsApproachAndRearmsOnDeparture() {
+  DetectionInput sensor(hardware::SensorActiveHigh);
+  TEST_ASSERT_FALSE(sensor.update(true, 0));
+  TEST_ASSERT_FALSE(sensor.update(true, 500));
+  TEST_ASSERT_FALSE(sensor.update(false, 1000));
+  TEST_ASSERT_TRUE(sensor.update(false, 1050));
+  TEST_ASSERT_FALSE(sensor.update(false, 3000));
+  TEST_ASSERT_FALSE(sensor.update(true, 3100));
+  TEST_ASSERT_FALSE(sensor.update(true, 3150));
+  TEST_ASSERT_FALSE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(false, 3200));
+  TEST_ASSERT_TRUE(sensor.update(false, 3250));
+}
+
 void synchronizationRecoversEarlierDetectionTime() {
   DetectionClock clock;
   constexpr int64_t detectionMs = 650;
@@ -66,6 +81,7 @@ int main() {
   RUN_TEST(activeLowRequiresStableSignal);
   RUN_TEST(heldObstacleReportsOnceAndStableClearRearms);
   RUN_TEST(activeHighCanBeConfigured);
+  RUN_TEST(prototypeDetectsApproachAndRearmsOnDeparture);
   RUN_TEST(synchronizationRecoversEarlierDetectionTime);
   RUN_TEST(parsesUtcHttpDateAcrossLeapDays);
   return UNITY_END();
