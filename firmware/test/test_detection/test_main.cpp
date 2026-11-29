@@ -1,0 +1,88 @@
+#include <unity.h>
+
+#include "DetectionClock.h"
+#include "DetectionInput.h"
+#include "HardwareConfig.h"
+
+void setUp() {}
+void tearDown() {}
+
+void activeLowRequiresStableSignal() {
+  DetectionInput sensor(false);
+  TEST_ASSERT_FALSE(sensor.update(true, 0));
+  TEST_ASSERT_FALSE(sensor.update(false, 10));
+  TEST_ASSERT_FALSE(sensor.update(true, 40));
+  TEST_ASSERT_FALSE(sensor.update(false, 60));
+  TEST_ASSERT_FALSE(sensor.update(false, 109));
+  TEST_ASSERT_FALSE(sensor.active());
+  TEST_ASSERT_TRUE(sensor.update(false, 110));
+  TEST_ASSERT_TRUE(sensor.active());
+}
+
+void heldObstacleReportsOnceAndStableClearRearms() {
+  DetectionInput sensor(false);
+  TEST_ASSERT_FALSE(sensor.update(false, 0));
+  TEST_ASSERT_TRUE(sensor.update(false, 50));
+  TEST_ASSERT_FALSE(sensor.update(false, 1500));
+  TEST_ASSERT_FALSE(sensor.update(true, 1600));
+  TEST_ASSERT_FALSE(sensor.update(false, 1649));
+  TEST_ASSERT_TRUE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(true, 1700));
+  TEST_ASSERT_FALSE(sensor.update(true, 1750));
+  TEST_ASSERT_FALSE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(false, 1800));
+  TEST_ASSERT_TRUE(sensor.update(false, 1850));
+}
+
+void activeHighCanBeConfigured() {
+  DetectionInput sensor(true);
+  TEST_ASSERT_FALSE(sensor.update(false, 0));
+  TEST_ASSERT_FALSE(sensor.update(true, 20));
+  TEST_ASSERT_TRUE(sensor.update(true, 70));
+}
+
+void prototypeDetectsApproachAndRearmsOnDeparture() {
+  DetectionInput sensor(hardware::SensorActiveHigh);
+  TEST_ASSERT_FALSE(sensor.update(true, 0));
+  TEST_ASSERT_FALSE(sensor.update(true, 500));
+  TEST_ASSERT_FALSE(sensor.update(false, 1000));
+  TEST_ASSERT_TRUE(sensor.update(false, 1050));
+  TEST_ASSERT_FALSE(sensor.update(false, 3000));
+  TEST_ASSERT_FALSE(sensor.update(true, 3100));
+  TEST_ASSERT_FALSE(sensor.update(true, 3150));
+  TEST_ASSERT_FALSE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(false, 3200));
+  TEST_ASSERT_TRUE(sensor.update(false, 3250));
+}
+
+void synchronizationRecoversEarlierDetectionTime() {
+  DetectionClock clock;
+  constexpr int64_t detectionMs = 650;
+  TEST_ASSERT_FALSE(clock.ready());
+  TEST_ASSERT_EQUAL_INT64(0, clock.timestampAt(detectionMs));
+
+  clock.synchronize(1732300000375LL, 2500);
+  TEST_ASSERT_TRUE(clock.ready());
+  TEST_ASSERT_EQUAL_INT64(1732299998LL, clock.timestampAt(detectionMs));
+  TEST_ASSERT_EQUAL_INT64(1732300000LL, clock.timestampAt(2500));
+  TEST_ASSERT_EQUAL_INT64(1732300001LL, clock.timestampAt(3125));
+}
+
+void parsesUtcHttpDateAcrossLeapDays() {
+  TEST_ASSERT_EQUAL_INT64(1732300000LL, parseHttpDate("Fri, 22 Nov 2024 18:26:40 GMT"));
+  TEST_ASSERT_EQUAL_INT64(1709251199LL, parseHttpDate("Thu, 29 Feb 2024 23:59:59 GMT"));
+  TEST_ASSERT_EQUAL_INT64(0, parseHttpDate("Mon, 29 Feb 2100 00:00:00 GMT"));
+  TEST_ASSERT_EQUAL_INT64(0, parseHttpDate("Fri, 22 Nov 2024 18:26:40 PST"));
+  TEST_ASSERT_EQUAL_INT64(0, parseHttpDate(""));
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(activeLowRequiresStableSignal);
+  RUN_TEST(heldObstacleReportsOnceAndStableClearRearms);
+  RUN_TEST(activeHighCanBeConfigured);
+  RUN_TEST(prototypeDetectsApproachAndRearmsOnDeparture);
+  RUN_TEST(synchronizationRecoversEarlierDetectionTime);
+  RUN_TEST(parsesUtcHttpDateAcrossLeapDays);
+  return UNITY_END();
+}

@@ -206,6 +206,8 @@ socket.addEventListener('close', () => console.log('WebSocket disconnected'));</
         <pre><code>{
   "type": "detection",
   "device_id": "A4:CF:12:34:56:78",
+  "id": "47cab92e-52eb-4603-b071-d6b073eb83a9",
+  "kind": "detection",
   "ts": 1732300000
 }</code></pre>
         <p>
@@ -213,9 +215,8 @@ socket.addEventListener('close', () => console.log('WebSocket disconnected'));</
           acknowledgements or replay; disconnected or slow clients can miss
           events. Recover persisted history with
           <code>GET /api/devices/{device_id}/detections</code>, using
-          <code>limit</code> and <code>offset</code>. The current dashboard does
-          not reconnect automatically: reload it after a disconnection and open
-          the device history. The full message contract is in
+          <code>limit</code> and <code>offset</code>. The dashboard reconnects and
+          refreshes the selected history. The full message contract is in
           <code>x-websockets</code> in the downloadable OpenAPI file.
         </p>
       </details>

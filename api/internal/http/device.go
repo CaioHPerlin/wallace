@@ -5,9 +5,11 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	nethttp "net/http"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 
@@ -19,16 +21,19 @@ type DeviceStore interface {
 	RenameDevice(context.Context, string, string) (database.Device, error)
 	GetConfig(context.Context, string) (database.DeviceConfig, error)
 	UpdateConfig(context.Context, string, database.DeviceConfig) (database.DeviceConfig, error)
-	RecordHeartbeat(context.Context, string) error
+	RecordHeartbeat(context.Context, string, *database.AlarmReport) error
+	RearmAlarm(context.Context, string, int64) error
 	GetStatus(context.Context, string) (database.DeviceStatus, error)
 	ListDetections(context.Context, string, int, int) ([]database.Detection, error)
-	CreateDetection(context.Context, string, int64) (database.Detection, error)
+	CreateDetection(context.Context, string, int64, string) (database.Detection, error)
+	ClearDetections(context.Context, string) error
 }
 
 type DeviceHandler struct {
-	store    DeviceStore
-	token    string
-	notifier DetectionNotifier
+	store     DeviceStore
+	token     string
+	notifier  DetectionNotifier
+	historyMu sync.Mutex
 }
 
 func NewDeviceHandler(store DeviceStore, token string, notifier DetectionNotifier) *DeviceHandler {
@@ -45,9 +50,11 @@ func (h *DeviceHandler) Routes() chi.Router {
 		r.Get("/config", h.getConfig)
 		r.Put("/config", h.updateConfig)
 		r.Post("/heartbeat", h.heartbeat)
+		r.Post("/alarm/rearm", h.rearmAlarm)
 		r.Get("/status", h.status)
 		r.Get("/detections", h.listDetections)
 		r.Post("/detections", h.createDetection)
+		r.Delete("/detections", h.clearDetections)
 	})
 	return r
 }
@@ -88,13 +95,25 @@ func (h *DeviceHandler) getConfig(w nethttp.ResponseWriter, r *nethttp.Request) 
 }
 
 func (h *DeviceHandler) updateConfig(w nethttp.ResponseWriter, r *nethttp.Request) {
-	var body database.DeviceConfig
+	var body struct {
+		LEDEnabled    bool    `json:"led_enabled"`
+		BuzzerEnabled bool    `json:"buzzer_enabled"`
+		Mode          *string `json:"mode"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, nethttp.StatusBadRequest, "invalid request body")
 		return
 	}
 
-	cfg, err := h.store.UpdateConfig(r.Context(), chi.URLParam(r, "deviceID"), body)
+	config := database.DeviceConfig{LEDEnabled: body.LEDEnabled, BuzzerEnabled: body.BuzzerEnabled}
+	if body.Mode != nil {
+		if *body.Mode != database.ModeNormal && *body.Mode != database.ModeContinuous {
+			writeError(w, nethttp.StatusBadRequest, "invalid detection mode")
+			return
+		}
+		config.Mode = *body.Mode
+	}
+	cfg, err := h.store.UpdateConfig(r.Context(), chi.URLParam(r, "deviceID"), config)
 	if err != nil {
 		writeError(w, nethttp.StatusInternalServerError, "update device config")
 		return
@@ -103,11 +122,48 @@ func (h *DeviceHandler) updateConfig(w nethttp.ResponseWriter, r *nethttp.Reques
 }
 
 func (h *DeviceHandler) heartbeat(w nethttp.ResponseWriter, r *nethttp.Request) {
-	if err := h.store.RecordHeartbeat(r.Context(), chi.URLParam(r, "deviceID")); err != nil {
+	var body struct {
+		Active   *bool  `json:"alarm_active"`
+		Revision *int64 `json:"alarm_revision"`
+	}
+	var alarm *database.AlarmReport
+	if err := json.NewDecoder(r.Body).Decode(&body); !errors.Is(err, io.EOF) {
+		if err != nil || body.Active == nil || body.Revision == nil || *body.Revision < 0 {
+			writeError(w, nethttp.StatusBadRequest, "invalid alarm report")
+			return
+		}
+		alarm = &database.AlarmReport{Active: *body.Active, Revision: *body.Revision}
+	}
+	deviceID := chi.URLParam(r, "deviceID")
+	if err := h.store.RecordHeartbeat(r.Context(), deviceID, alarm); err != nil {
 		writeError(w, nethttp.StatusInternalServerError, "record heartbeat")
 		return
 	}
+	if alarm != nil {
+		h.notifier.Broadcast(DashboardEvent{Type: "device_state", DeviceID: deviceID})
+	}
 	w.WriteHeader(nethttp.StatusOK)
+}
+
+func (h *DeviceHandler) rearmAlarm(w nethttp.ResponseWriter, r *nethttp.Request) {
+	var body struct {
+		Revision *int64 `json:"alarm_revision"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Revision == nil || *body.Revision < 0 {
+		writeError(w, nethttp.StatusBadRequest, "invalid alarm revision")
+		return
+	}
+	deviceID := chi.URLParam(r, "deviceID")
+	if err := h.store.RearmAlarm(r.Context(), deviceID, *body.Revision); err != nil {
+		if errors.Is(err, database.ErrAlarmNotRearmable) {
+			writeError(w, nethttp.StatusConflict, "alarm is no longer rearmable")
+			return
+		}
+		writeError(w, nethttp.StatusInternalServerError, "rearm alarm")
+		return
+	}
+	h.notifier.Broadcast(DashboardEvent{Type: "device_state", DeviceID: deviceID})
+	w.WriteHeader(nethttp.StatusNoContent)
 }
 
 func (h *DeviceHandler) status(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -136,7 +192,8 @@ func (h *DeviceHandler) listDetections(w nethttp.ResponseWriter, r *nethttp.Requ
 
 func (h *DeviceHandler) createDetection(w nethttp.ResponseWriter, r *nethttp.Request) {
 	var body struct {
-		TS int64 `json:"ts"`
+		TS   int64   `json:"ts"`
+		Kind *string `json:"kind"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, nethttp.StatusBadRequest, "invalid request body")
@@ -146,16 +203,49 @@ func (h *DeviceHandler) createDetection(w nethttp.ResponseWriter, r *nethttp.Req
 		writeError(w, nethttp.StatusBadRequest, "ts must be a positive unix timestamp")
 		return
 	}
+	kind := database.KindDetection
+	if body.Kind != nil {
+		kind = *body.Kind
+		if kind != database.KindDetection && kind != database.KindAlarmActive {
+			writeError(w, nethttp.StatusBadRequest, "invalid detection kind")
+			return
+		}
+	}
 
 	deviceID := chi.URLParam(r, "deviceID")
-	detection, err := h.store.CreateDetection(r.Context(), deviceID, body.TS)
+	detection, err := h.recordDetection(r.Context(), deviceID, body.TS, kind)
 	if err != nil {
 		writeError(w, nethttp.StatusInternalServerError, "record detection")
 		return
 	}
 
-	h.notifier.Broadcast(DashboardDetectionEvent{Type: "detection", DeviceID: deviceID, TS: body.TS})
 	writeJSON(w, nethttp.StatusCreated, detection)
+}
+
+// Commit and publish history changes in the same order for every dashboard.
+func (h *DeviceHandler) recordDetection(ctx context.Context, deviceID string, ts int64, kind string) (database.Detection, error) {
+	h.historyMu.Lock()
+	defer h.historyMu.Unlock()
+	detection, err := h.store.CreateDetection(ctx, deviceID, ts, kind)
+	if err == nil {
+		h.notifier.Broadcast(DashboardEvent{Type: "detection", DeviceID: deviceID, ID: detection.ID, TS: detection.TS, Kind: detection.Kind})
+	}
+	return detection, err
+}
+
+func (h *DeviceHandler) clearDetections(w nethttp.ResponseWriter, r *nethttp.Request) {
+	deviceID := chi.URLParam(r, "deviceID")
+	h.historyMu.Lock()
+	err := h.store.ClearDetections(r.Context(), deviceID)
+	if err == nil {
+		h.notifier.Broadcast(DashboardEvent{Type: "detections_cleared", DeviceID: deviceID})
+	}
+	h.historyMu.Unlock()
+	if err != nil {
+		writeError(w, nethttp.StatusInternalServerError, "clear detections")
+		return
+	}
+	w.WriteHeader(nethttp.StatusNoContent)
 }
 
 func pagination(r *nethttp.Request) (int, int, error) {

@@ -22,8 +22,8 @@ To try the device workflow, send a heartbeat with the example MAC address, then 
 
 The token is configured with `API_TOKEN` (API) and the matching value in the firmware's untracked config and the dashboard's `VITE_API_TOKEN`. Health routes and the dashboard WebSocket are open.
 
-Retry behavior remains undecided. Keep endpoint paths, payloads, and message schemas in the OpenAPI contract rather than duplicating them here.
+The [firmware guide](../firmware/README.md) describes offline queuing and retries. Endpoint paths, payloads, and message schemas are defined in the OpenAPI contract.
 
 ## Verify the running stack
 
-With Compose running, execute `cd api && go test -tags=integration ./integration` to check that the dashboard, Swagger UI, OpenAPI file, and API routes reach the correct service. Set `API_TOKEN` in the test environment to also check authenticated access. For the default local stack, use `API_TOKEN=dev-token go test -tags=integration ./integration`. Set `WALLACE_BASE_URL` to test a different gateway URL.
+With Compose running, execute `cd api && go test -tags=integration ./integration` to check that the dashboard, Swagger UI, OpenAPI file, and API routes reach the correct service. Set `API_TOKEN` to exercise authenticated requests and the alarm flow. The alarm test writes generated devices and detections, so run it on a test database. Set `WALLACE_BASE_URL` to test a different gateway URL.

@@ -32,14 +32,14 @@ info:
     Connect to `/ws/dashboard` using `ws://` on HTTP or `wss://` on HTTPS.
     Local URLs: `ws://localhost:5173/ws/dashboard` through Caddy, or
     `ws://localhost:8080/ws/dashboard` directly to the API. This connection
-    is currently public and only pushes new `detection` messages from the API
-    to clients. Each message carries `type`, `device_id`, and `ts` (Unix seconds).
+    is currently public and pushes `detection`, `detections_cleared`, and
+    `device_state` messages. A detection includes its history ID, kind, and Unix timestamp.
     Client messages do not change configuration or create detections.
 
     WebSocket delivery has no acknowledgements or history replay. Retrieve
     missed detections with `GET /api/devices/{device_id}/detections` using
-    `limit` and `offset`. The current dashboard does not reconnect automatically;
-    reload it after a disconnection. The HTTP Execute buttons do not open a
+    `limit` and `offset`. The dashboard reconnects and refreshes the selected
+    device's history after a disconnection. The HTTP Execute buttons do not open a
     WebSocket; see the WebSocket guide on this page and `x-websockets` in
     the downloadable OpenAPI file for the connection and message contract.
 servers:
@@ -141,7 +141,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
     post:
-      summary: Record a motion detection from a device
+      summary: Record a detection or a periodic alarm update
       description: Implemented. The API broadcasts a `detection` event to connected dashboards.
       tags: [Detections]
       operationId: createDetection
@@ -201,6 +201,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Detection"
+    delete:
+      summary: Clear all detection history for this device
+      description: Removes both detection kinds and publishes a `detections_cleared` message. The alarm state is preserved.
+      tags: [Detections]
+      operationId: clearDeviceDetections
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Detection history cleared
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/devices/{device_id}/config:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
@@ -224,7 +238,7 @@ paths:
                 $ref: "#/components/schemas/DeviceConfig"
     put:
       summary: Update actuator configuration
-      description: Implemented.
+      description: An omitted `mode` preserves the current mode. Changing mode advances the alarm revision.
       tags: [Configuration]
       operationId: updateDeviceConfig
       security:
@@ -234,7 +248,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DeviceConfig"
+              $ref: "#/components/schemas/DeviceConfigInput"
       responses:
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -253,18 +267,57 @@ paths:
       - $ref: "#/components/parameters/DeviceId"
     post:
       summary: Record a device heartbeat
-      description: Implemented. Firmware should send this every 15–30 seconds.
+      description: Send every 20 seconds and immediately when alarm state or applied revision changes. Empty legacy heartbeats remain valid.
       tags: [Devices]
       operationId: createDeviceHeartbeat
       security:
         - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlarmReport"
       responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
         "200":
           description: Heartbeat recorded
+  /api/devices/{device_id}/alarm/rearm:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Queue a rearm command for an active continuous alarm
+      description: The device applies the new revision on its next config poll. The request identifies the active alarm revision it observed.
+      tags: [Configuration]
+      operationId: rearmDeviceAlarm
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alarm_revision]
+              properties:
+                alarm_revision:
+                  type: integer
+                  minimum: 0
+      responses:
+        "204":
+          description: Rearm queued
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The alarm is inactive, offline, already pending, or at a different revision
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/devices/{device_id}/status:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
@@ -289,13 +342,13 @@ paths:
 x-websockets:
   /ws/dashboard:
     description: |
-      Implemented. Public, push-only connection. After persisting a detection,
-      the API broadcasts it to all connected clients, across all device IDs.
+      Public, push-only connection. The API broadcasts events to all connected
+      clients, across all device IDs.
       Incoming client messages are ignored. Configuration, heartbeats, and
       history retrieval use HTTP. Delivery is best effort: disconnected or
       slow clients can miss messages. There are no acknowledgements or replay.
       Recover history through GET /api/devices/{device_id}/detections.
-      The current dashboard requires a page reload after disconnection.
+      The dashboard reconnects and reloads the selected history.
     direction: API service to dashboard
     security: []
     urls:
@@ -304,9 +357,19 @@ x-websockets:
     messages:
       - name: detection
         contentType: application/json
-        description: Sent when the API receives a motion detection.
+        description: Sent after recording a detection or a periodic alarm update.
         payload:
           $ref: "#/components/schemas/DashboardDetectionEvent"
+      - name: detections_cleared
+        contentType: application/json
+        description: Invalidate the named device's history after a committed deletion.
+        payload:
+          $ref: "#/components/schemas/DashboardDeviceEvent"
+      - name: device_state
+        contentType: application/json
+        description: Refresh device state after an alarm report or an accepted rearm.
+        payload:
+          $ref: "#/components/schemas/DashboardDeviceEvent"
 components:
   securitySchemes:
     bearerAuth:
@@ -373,26 +436,16 @@ components:
           description: User-facing label; empty falls back to the MAC address.
           example: Front door
     Device:
-      type: object
-      required:
-        [device_id, name, led_enabled, buzzer_enabled, online, last_heartbeat]
-      properties:
-        device_id:
-          type: string
-          description: Device MAC address.
-        name:
-          type: string
-        led_enabled:
-          type: boolean
-          example: true
-        buzzer_enabled:
-          type: boolean
-          example: false
-        online:
-          type: boolean
-        last_heartbeat:
-          type: [integer, "null"]
-          description: Unix timestamp in seconds; null before the first heartbeat.
+      allOf:
+        - $ref: "#/components/schemas/DeviceStatus"
+        - type: object
+          required: [device_id, name]
+          properties:
+            device_id:
+              type: string
+              description: Device MAC address.
+            name:
+              type: string
     DetectionInput:
       type: object
       required: [ts]
@@ -402,15 +455,19 @@ components:
           description: Unix timestamp in seconds
           minimum: 1
           example: 1732300000
+        kind:
+          type: string
+          enum: [detection, alarm_active]
+          default: detection
     Detection:
       allOf:
         - $ref: "#/components/schemas/DetectionInput"
         - type: object
-          required: [id]
+          required: [id, kind]
           properties:
             id:
               type: string
-    DeviceConfig:
+    DeviceConfigInput:
       type: object
       required: [led_enabled, buzzer_enabled]
       properties:
@@ -420,30 +477,76 @@ components:
         buzzer_enabled:
           type: boolean
           example: false
+        mode:
+          type: string
+          enum: [normal, continuous]
+    DeviceConfig:
+      allOf:
+        - $ref: "#/components/schemas/DeviceConfigInput"
+        - type: object
+          required: [mode, alarm_revision]
+          properties:
+            alarm_revision:
+              type: integer
+              minimum: 0
+    AlarmReport:
+      type: object
+      required: [alarm_active, alarm_revision]
+      properties:
+        alarm_active:
+          type: boolean
+        alarm_revision:
+          type: integer
+          minimum: 0
     DeviceStatus:
       allOf:
         - $ref: "#/components/schemas/DeviceConfig"
         - type: object
-          required: [online, last_heartbeat]
+          required: [online, last_heartbeat, alarm_supported, alarm_active, rearm_pending]
           properties:
             online:
               type: boolean
             last_heartbeat:
               type: [integer, "null"]
               description: Unix timestamp in seconds; null before the first heartbeat.
+            alarm_supported:
+              type: boolean
+              description: The device has reported its supported alarm state.
+            alarm_active:
+              type: boolean
+              description: Last confirmed alarm state.
+            rearm_pending:
+              type: boolean
+              description: The alarm was active when a command was queued and the device has yet to apply it.
     DashboardDetectionEvent:
       type: object
       example:
         type: detection
         device_id: "A4:CF:12:34:56:78"
+        id: "47cab92e-52eb-4603-b071-d6b073eb83a9"
+        kind: detection
         ts: 1732300000
-      required: [type, device_id, ts]
+      required: [type, device_id, id, kind, ts]
       properties:
         type:
           type: string
           const: detection
         device_id:
           type: string
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [detection, alarm_active]
         ts:
           type: integer
           description: Unix timestamp in seconds
+    DashboardDeviceEvent:
+      type: object
+      required: [type, device_id]
+      properties:
+        type:
+          type: string
+          enum: [detections_cleared, device_state]
+        device_id:
+          type: string

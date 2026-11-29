@@ -1,5 +1,6 @@
 .git
 .env
+firmware/
 **/node_modules
 **/dist
 **/coverage

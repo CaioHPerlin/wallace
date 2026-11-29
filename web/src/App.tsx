@@ -1,27 +1,71 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { Detection, DetectionEvent, Device, DeviceConfig } from './types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DashboardEvent, Detection, Device, DeviceConfigUpdate } from './types';
 import {
+  clearDetections,
   dashboardSocketURL,
   listDetections,
   listDevices,
   makeId,
+  rearmAlarm,
   renameDevice,
   updateConfig,
 } from './api';
+import { mergeDetections } from './history';
+import { dashboardCopy, initialLanguage, languageStorageKey } from './language';
 import DeviceCard from './DeviceCard';
 
 export default function App() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detections, setDetections] = useState<Record<string, Detection[]>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
+  const [language, setLanguage] = useState(initialLanguage);
+  const copy = dashboardCopy[language];
+  const deviceRequest = useRef(0);
+  const selectedDevice = useRef<string | null>(null);
+  const historyRequests = useRef(
+    new Map<string, { controller: AbortController; latest: Detection[] }>(),
+  );
 
   const refreshDevices = useCallback(async () => {
+    const request = ++deviceRequest.current;
     try {
-      setDevices(await listDevices());
-      setError(null);
+      const next = await listDevices();
+      if (request !== deviceRequest.current) return;
+      setDevices(next);
+      setApiUnavailable(false);
     } catch {
-      setError('Unable to reach the API');
+      if (request === deviceRequest.current) setApiUnavailable(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = copy.pageTitle;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', copy.description);
+    try {
+      window.localStorage.setItem(languageStorageKey, language);
+    } catch {
+      // The selected language still applies for the current page.
+    }
+  }, [language, copy]);
+
+  const refreshHistory = useCallback(async (id: string, cleared = false) => {
+    const request = { controller: new AbortController(), latest: [] as Detection[] };
+    historyRequests.current.get(id)?.controller.abort();
+    historyRequests.current.set(id, request);
+    try {
+      const history = await listDetections(id, request.controller.signal);
+      if (historyRequests.current.get(id) !== request) return;
+      const merged = mergeDetections(request.latest, history);
+      setDetections((prev) => ({ ...prev, [id]: merged }));
+    } catch {
+      if (cleared && historyRequests.current.get(id) === request) {
+        const merged = mergeDetections(request.latest, []);
+        setDetections((prev) => ({ ...prev, [id]: merged }));
+      }
+    } finally {
+      if (historyRequests.current.get(id) === request) historyRequests.current.delete(id);
     }
   }, []);
 
@@ -32,32 +76,57 @@ export default function App() {
   }, [refreshDevices]);
 
   useEffect(() => {
-    const socket = new WebSocket(dashboardSocketURL());
-    socket.onmessage = (message) => {
-      const event = JSON.parse(message.data) as DetectionEvent;
-      if (event.type !== 'detection') return;
-      const detection: Detection = { id: makeId(), ts: event.ts };
-      setDetections((prev) => ({
-        ...prev,
-        [event.device_id]: [detection, ...(prev[event.device_id] ?? [])],
-      }));
+    let socket: WebSocket;
+    let retry: number | undefined;
+    let stopped = false;
+    const connect = () => {
+      socket = new WebSocket(dashboardSocketURL());
+      socket.onopen = () => {
+        if (selectedDevice.current) void refreshHistory(selectedDevice.current);
+      };
+      socket.onclose = () => {
+        if (!stopped) retry = window.setTimeout(connect, 2000);
+      };
+      socket.onmessage = ({ data }) => {
+        const event = JSON.parse(data) as DashboardEvent;
+        const id = event.device_id;
+        if (event.type === 'device_state') {
+          void refreshDevices();
+        } else if (event.type === 'detections_cleared') {
+          historyRequests.current.get(id)?.controller.abort();
+          historyRequests.current.delete(id);
+          setDetections((prev) => ({ ...prev, [id]: [] }));
+        } else if (event.type === 'detection') {
+          const detection = {
+            id: event.id ?? makeId(),
+            ts: event.ts,
+            kind: event.kind ?? 'detection',
+          };
+          const pending = historyRequests.current.get(id);
+          if (pending) pending.latest = mergeDetections([detection], pending.latest);
+          setDetections((prev) => ({
+            ...prev,
+            [id]: mergeDetections([detection], prev[id] ?? []),
+          }));
+        }
+      };
     };
-    return () => socket.close();
-  }, []);
+    connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+      socket.close();
+    };
+  }, [refreshDevices, refreshHistory]);
 
   const selectDevice = useCallback(
-    async (id: string) => {
-      setSelectedId((current) => (current === id ? null : id));
-      if (!detections[id]) {
-        try {
-          const history = await listDetections(id);
-          setDetections((prev) => ({ ...prev, [id]: history }));
-        } catch {
-          // keep the feed empty until the next successful load
-        }
-      }
+    (id: string) => {
+      const next = selectedDevice.current === id ? null : id;
+      selectedDevice.current = next;
+      setSelectedId(next);
+      if (next) void refreshHistory(next);
     },
-    [detections],
+    [refreshHistory],
   );
 
   const handleRename = useCallback(async (id: string, name: string) => {
@@ -67,12 +136,39 @@ export default function App() {
     );
   }, []);
 
-  const handleUpdateConfig = useCallback(
-    (id: string, config: DeviceConfig) => {
+  const handleUpdateConfig = useCallback(async (id: string, config: DeviceConfigUpdate) => {
+    const updated = await updateConfig(id, config);
+    ++deviceRequest.current;
+    setDevices((prev) =>
+      prev.map((device) => {
+        if (device.device_id !== id) return device;
+        const alarm =
+          device.mode === updated.mode ? {} : { alarm_active: false, rearm_pending: false };
+        return { ...device, ...updated, ...alarm };
+      }),
+    );
+  }, []);
+
+  const handleClear = useCallback(
+    async (id: string) => {
+      await clearDetections(id);
+      await refreshHistory(id, true);
+    },
+    [refreshHistory],
+  );
+
+  const handleRearm = useCallback(
+    async (id: string, revision: number) => {
+      await rearmAlarm(id, revision);
+      ++deviceRequest.current;
       setDevices((prev) =>
-        prev.map((device) => (device.device_id === id ? { ...device, ...config } : device)),
+        prev.map((device) =>
+          device.device_id === id && device.alarm_revision === revision
+            ? { ...device, rearm_pending: true }
+            : device,
+        ),
       );
-      void updateConfig(id, config).catch(() => refreshDevices());
+      await refreshDevices();
     },
     [refreshDevices],
   );
@@ -80,23 +176,47 @@ export default function App() {
   return (
     <main className="page-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="WallAce home">
+        <a className="brand" href="/" aria-label={copy.home}>
           <span className="brand-mark" aria-hidden="true">
             W
           </span>
           <span>WallAce</span>
         </a>
-        <span className="topbar-caption">MOTION SECURITY</span>
+        <div className="topbar-actions">
+          <span className="topbar-caption">{copy.caption}</span>
+          <div
+            className={`language-switch${language === 'en-US' ? ' is-english' : ''}`}
+            role="group"
+            aria-label={copy.language}
+          >
+            <button
+              type="button"
+              lang="pt-BR"
+              aria-pressed={language === 'pt-BR'}
+              onClick={() => setLanguage('pt-BR')}
+            >
+              Português
+            </button>
+            <button
+              type="button"
+              lang="en-US"
+              aria-pressed={language === 'en-US'}
+              onClick={() => setLanguage('en-US')}
+            >
+              English
+            </button>
+          </div>
+        </div>
       </header>
 
       <section className="devices" aria-labelledby="devices-title">
         <div className="section-heading">
-          <p className="eyebrow">YOUR SENSORS</p>
-          <h1 id="devices-title">Devices</h1>
-          <p className="intro">Motion history and actuator controls for every connected sensor.</p>
+          <p className="eyebrow">{copy.yourSensors}</p>
+          <h1 id="devices-title">{copy.devices}</h1>
+          <p className="intro">{copy.intro}</p>
         </div>
 
-        {error && <p className="error-banner">{error}</p>}
+        {apiUnavailable && <p className="error-banner">{copy.apiUnavailable}</p>}
 
         {devices.length === 0 ? (
           <div className="setup-card">
@@ -107,12 +227,9 @@ export default function App() {
               </svg>
             </div>
             <div>
-              <p className="eyebrow">GETTING READY</p>
-              <h2>No sensors connected yet.</h2>
-              <p className="setup-description">
-                Devices appear here after their first heartbeat. Flash the ESP32 firmware to get
-                started.
-              </p>
+              <p className="eyebrow">{copy.gettingReady}</p>
+              <h2>{copy.noSensors}</h2>
+              <p className="setup-description">{copy.setup}</p>
             </div>
           </div>
         ) : (
@@ -121,11 +238,14 @@ export default function App() {
               <DeviceCard
                 key={device.device_id}
                 device={device}
+                language={language}
                 detections={detections[device.device_id] ?? []}
                 selected={selectedId === device.device_id}
-                onSelect={(id) => void selectDevice(id)}
+                onSelect={selectDevice}
                 onRename={handleRename}
                 onUpdateConfig={handleUpdateConfig}
+                onClearHistory={handleClear}
+                onRearm={handleRearm}
               />
             ))}
           </div>
@@ -133,8 +253,8 @@ export default function App() {
       </section>
 
       <footer className="footer">
-        <span>WallAce Motion Security</span>
-        <span>Built for a little more peace of mind.</span>
+        <span>{copy.footerName}</span>
+        <span>{copy.footerCaption}</span>
       </footer>
     </main>
   );

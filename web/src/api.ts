@@ -1,4 +1,4 @@
-import type { Detection, Device, DeviceConfig } from './types';
+import type { Detection, Device, DeviceConfig, DeviceConfigUpdate } from './types';
 
 const token = import.meta.env.VITE_API_TOKEN ?? '';
 
@@ -14,6 +14,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new Error(`request failed: ${response.status}`);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -28,15 +29,26 @@ export function renameDevice(deviceId: string, name: string): Promise<Device> {
   });
 }
 
-export function updateConfig(deviceId: string, config: DeviceConfig): Promise<DeviceConfig> {
+export function updateConfig(deviceId: string, config: DeviceConfigUpdate): Promise<DeviceConfig> {
   return request<DeviceConfig>(`/api/devices/${deviceId}/config`, {
     method: 'PUT',
     body: JSON.stringify(config),
   });
 }
 
-export function listDetections(deviceId: string): Promise<Detection[]> {
-  return request<Detection[]>(`/api/devices/${deviceId}/detections`);
+export function listDetections(deviceId: string, signal?: AbortSignal): Promise<Detection[]> {
+  return request<Detection[]>(`/api/devices/${deviceId}/detections`, { signal });
+}
+
+export function clearDetections(deviceId: string): Promise<void> {
+  return request<void>(`/api/devices/${deviceId}/detections`, { method: 'DELETE' });
+}
+
+export function rearmAlarm(deviceId: string, revision: number): Promise<void> {
+  return request<void>(`/api/devices/${deviceId}/alarm/rearm`, {
+    method: 'POST',
+    body: JSON.stringify({ alarm_revision: revision }),
+  });
 }
 
 export function dashboardSocketURL(): string {

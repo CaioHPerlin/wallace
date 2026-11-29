@@ -2,39 +2,66 @@ package database
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
 const onlineWindow = 60 * time.Second
 
+const (
+	ModeNormal      = "normal"
+	ModeContinuous  = "continuous"
+	KindDetection   = "detection"
+	KindAlarmActive = "alarm_active"
+)
+
+var ErrAlarmNotRearmable = errors.New("alarm is not rearmable at this revision")
+
 type Device struct {
-	ID            string `json:"device_id"`
-	Name          string `json:"name"`
-	LEDEnabled    bool   `json:"led_enabled"`
-	BuzzerEnabled bool   `json:"buzzer_enabled"`
-	Online        bool   `json:"online"`
-	LastHeartbeat *int64 `json:"last_heartbeat"`
+	ID   string `json:"device_id"`
+	Name string `json:"name"`
+	DeviceStatus
 }
 
 type DeviceConfig struct {
-	LEDEnabled    bool `json:"led_enabled"`
-	BuzzerEnabled bool `json:"buzzer_enabled"`
+	LEDEnabled    bool   `json:"led_enabled"`
+	BuzzerEnabled bool   `json:"buzzer_enabled"`
+	Mode          string `json:"mode"`
+	AlarmRevision int64  `json:"alarm_revision"`
 }
 
 type DeviceStatus struct {
 	DeviceConfig
-	Online        bool   `json:"online"`
-	LastHeartbeat *int64 `json:"last_heartbeat"`
+	Online         bool   `json:"online"`
+	LastHeartbeat  *int64 `json:"last_heartbeat"`
+	AlarmSupported bool   `json:"alarm_supported"`
+	AlarmActive    bool   `json:"alarm_active"`
+	RearmPending   bool   `json:"rearm_pending"`
+}
+
+type AlarmReport struct {
+	Active   bool
+	Revision int64
 }
 
 type Detection struct {
-	ID string `json:"id"`
-	TS int64  `json:"ts"`
+	ID   string `json:"id"`
+	TS   int64  `json:"ts"`
+	Kind string `json:"kind"`
+}
+
+const statusColumns = `led_enabled, buzzer_enabled, mode, alarm_revision, last_heartbeat,
+	applied_alarm_revision IS NOT NULL, alarm_active,
+	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false)`
+
+func (s *DeviceStatus) scanFields() []any {
+	return []any{&s.LEDEnabled, &s.BuzzerEnabled, &s.Mode, &s.AlarmRevision,
+		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending}
 }
 
 func (p *Postgres) ListDevices(ctx context.Context) ([]Device, error) {
 	rows, err := p.pool.Query(ctx, `
-		SELECT id, name, led_enabled, buzzer_enabled, last_heartbeat
+		SELECT id, name, `+statusColumns+`
 		FROM devices
 		ORDER BY created_at, id`)
 	if err != nil {
@@ -45,7 +72,7 @@ func (p *Postgres) ListDevices(ctx context.Context) ([]Device, error) {
 	devices := []Device{}
 	for rows.Next() {
 		var d Device
-		if err := rows.Scan(&d.ID, &d.Name, &d.LEDEnabled, &d.BuzzerEnabled, &d.LastHeartbeat); err != nil {
+		if err := rows.Scan(append([]any{&d.ID, &d.Name}, d.scanFields()...)...); err != nil {
 			return nil, err
 		}
 		d.Online = isOnline(d.LastHeartbeat)
@@ -63,7 +90,8 @@ func (p *Postgres) RenameDevice(ctx context.Context, id, name string) (Device, e
 	err := p.pool.QueryRow(ctx, `
 		UPDATE devices SET name = $2, updated_at = now()
 		WHERE id = $1
-		RETURNING id, name, last_heartbeat`, id, name).Scan(&d.ID, &d.Name, &d.LastHeartbeat)
+		RETURNING id, name, `+statusColumns, id, name).
+		Scan(append([]any{&d.ID, &d.Name}, d.scanFields()...)...)
 	if err != nil {
 		return Device{}, err
 	}
@@ -77,8 +105,8 @@ func (p *Postgres) GetConfig(ctx context.Context, id string) (DeviceConfig, erro
 	}
 
 	var c DeviceConfig
-	err := p.pool.QueryRow(ctx, `SELECT led_enabled, buzzer_enabled FROM devices WHERE id = $1`, id).
-		Scan(&c.LEDEnabled, &c.BuzzerEnabled)
+	err := p.pool.QueryRow(ctx, `SELECT led_enabled, buzzer_enabled, mode, alarm_revision FROM devices WHERE id = $1`, id).
+		Scan(&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.AlarmRevision)
 	if err != nil {
 		return DeviceConfig{}, err
 	}
@@ -86,27 +114,51 @@ func (p *Postgres) GetConfig(ctx context.Context, id string) (DeviceConfig, erro
 }
 
 func (p *Postgres) UpdateConfig(ctx context.Context, id string, cfg DeviceConfig) (DeviceConfig, error) {
-	_, err := p.pool.Exec(ctx, `
-		INSERT INTO devices (id, led_enabled, buzzer_enabled)
-		VALUES ($1, $2, $3)
+	err := p.pool.QueryRow(ctx, `
+		INSERT INTO devices (id, led_enabled, buzzer_enabled, mode, alarm_revision)
+		VALUES ($1, $2, $3, COALESCE(NULLIF($4, ''), 'normal'), CASE WHEN $4 = 'continuous' THEN 1 ELSE 0 END)
 		ON CONFLICT (id) DO UPDATE
 		SET led_enabled = EXCLUDED.led_enabled,
 		    buzzer_enabled = EXCLUDED.buzzer_enabled,
-		    updated_at = now()`,
-		id, cfg.LEDEnabled, cfg.BuzzerEnabled)
+		    alarm_active = CASE WHEN $4 <> '' AND devices.mode <> $4 THEN false ELSE devices.alarm_active END,
+		    alarm_revision = devices.alarm_revision + CASE WHEN $4 <> '' AND devices.mode <> $4 THEN 1 ELSE 0 END,
+		    mode = COALESCE(NULLIF($4, ''), devices.mode),
+		    updated_at = now()
+		RETURNING led_enabled, buzzer_enabled, mode, alarm_revision`,
+		id, cfg.LEDEnabled, cfg.BuzzerEnabled, cfg.Mode).
+		Scan(&cfg.LEDEnabled, &cfg.BuzzerEnabled, &cfg.Mode, &cfg.AlarmRevision)
 	if err != nil {
 		return DeviceConfig{}, err
 	}
 	return cfg, nil
 }
 
-func (p *Postgres) RecordHeartbeat(ctx context.Context, id string) error {
+func (p *Postgres) RecordHeartbeat(ctx context.Context, id string, alarm *AlarmReport) error {
+	var revision *int64
+	var active bool
+	if alarm != nil {
+		revision = &alarm.Revision
+		active = alarm.Active
+	}
 	_, err := p.pool.Exec(ctx, `
-		INSERT INTO devices (id, last_heartbeat)
-		VALUES ($1, $2)
+		INSERT INTO devices (id, last_heartbeat, applied_alarm_revision)
+		VALUES ($1, $2, CASE WHEN $3::bigint = 0 THEN $3 END)
 		ON CONFLICT (id) DO UPDATE
-		SET last_heartbeat = EXCLUDED.last_heartbeat, updated_at = now()`,
-		id, time.Now().Unix())
+		SET last_heartbeat = EXCLUDED.last_heartbeat,
+		    applied_alarm_revision = CASE WHEN $3 = devices.alarm_revision THEN $3 ELSE devices.applied_alarm_revision END,
+		    alarm_active = CASE WHEN $3 = devices.alarm_revision THEN devices.mode = 'continuous' AND $4 ELSE devices.alarm_active END,
+		    updated_at = now()`, id, time.Now().Unix(), revision, active)
+	return err
+}
+
+func (p *Postgres) RearmAlarm(ctx context.Context, id string, revision int64) error {
+	result, err := p.pool.Exec(ctx, `UPDATE devices SET alarm_revision = alarm_revision + 1, updated_at = now()
+		WHERE id = $1 AND mode = 'continuous' AND alarm_active AND alarm_revision = $2
+		AND applied_alarm_revision = alarm_revision AND last_heartbeat >= $3`,
+		id, revision, time.Now().Add(-onlineWindow).Unix())
+	if err == nil && result.RowsAffected() == 0 {
+		return ErrAlarmNotRearmable
+	}
 	return err
 }
 
@@ -116,8 +168,8 @@ func (p *Postgres) GetStatus(ctx context.Context, id string) (DeviceStatus, erro
 	}
 
 	var s DeviceStatus
-	err := p.pool.QueryRow(ctx, `SELECT led_enabled, buzzer_enabled, last_heartbeat FROM devices WHERE id = $1`, id).
-		Scan(&s.LEDEnabled, &s.BuzzerEnabled, &s.LastHeartbeat)
+	err := p.pool.QueryRow(ctx, `SELECT `+statusColumns+` FROM devices WHERE id = $1`, id).
+		Scan(s.scanFields()...)
 	if err != nil {
 		return DeviceStatus{}, err
 	}
@@ -131,7 +183,7 @@ func (p *Postgres) ListDetections(ctx context.Context, id string, limit, offset 
 	}
 
 	rows, err := p.pool.Query(ctx, `
-		SELECT id::text, ts
+		SELECT id::text, ts, kind
 		FROM detections
 		WHERE device_id = $1
 		ORDER BY ts DESC, id
@@ -144,7 +196,7 @@ func (p *Postgres) ListDetections(ctx context.Context, id string, limit, offset 
 	detections := []Detection{}
 	for rows.Next() {
 		var d Detection
-		if err := rows.Scan(&d.ID, &d.TS); err != nil {
+		if err := rows.Scan(&d.ID, &d.TS, &d.Kind); err != nil {
 			return nil, err
 		}
 		detections = append(detections, d)
@@ -152,20 +204,25 @@ func (p *Postgres) ListDetections(ctx context.Context, id string, limit, offset 
 	return detections, rows.Err()
 }
 
-func (p *Postgres) CreateDetection(ctx context.Context, id string, ts int64) (Detection, error) {
+func (p *Postgres) CreateDetection(ctx context.Context, id string, ts int64, kind string) (Detection, error) {
 	if err := p.ensureDevice(ctx, id); err != nil {
 		return Detection{}, err
 	}
 
 	var d Detection
 	err := p.pool.QueryRow(ctx, `
-		INSERT INTO detections (device_id, ts)
-		VALUES ($1, $2)
-		RETURNING id::text, ts`, id, ts).Scan(&d.ID, &d.TS)
+		INSERT INTO detections (device_id, ts, kind)
+		VALUES ($1, $2, $3)
+		RETURNING id::text, ts, kind`, id, ts, kind).Scan(&d.ID, &d.TS, &d.Kind)
 	if err != nil {
 		return Detection{}, err
 	}
 	return d, nil
+}
+
+func (p *Postgres) ClearDetections(ctx context.Context, id string) error {
+	_, err := p.pool.Exec(ctx, `DELETE FROM detections WHERE device_id = $1`, id)
+	return err
 }
 
 func (p *Postgres) ensureDevice(ctx context.Context, id string) error {
