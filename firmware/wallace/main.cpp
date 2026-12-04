@@ -57,7 +57,8 @@ struct AlarmStatus {
   }
 };
 
-DetectionInput sensor(hardware::SensorActiveHigh);
+DetectionInput sensor(hardware::SensorActiveHigh, hardware::SensorFiltering);
+bool sensorWarmupLogged = false;
 Adafruit_SSD1306 display(hardware::OledWidth, hardware::OledHeight, &Wire, -1);
 bool displayReady = false;
 uint32_t lastDisplayState = UINT32_MAX;
@@ -345,7 +346,7 @@ void updateDisplay(uint32_t state) {
   display.printf("WiFi: %s  API: %s", state & WiFiConnected ? "OK" : "OFF",
                  state & ApiReachable ? "OK" : "OFF");
   display.setCursor(0, rowHeight * 2);
-  display.print(state & ObstaclePresent ? "Sensor: OBSTACLE" : "Sensor: CLEAR");
+  display.print(state & ObstaclePresent ? "Sensor: DETECTED" : "Sensor: CLEAR");
   display.setCursor(0, rowHeight * 3);
   display.printf("LED: %s  Buzz: %s", state & LedEnabled ? "ON" : "OFF",
                  state & BuzzerEnabled ? "ON" : "OFF");
@@ -361,6 +362,10 @@ void setup() {
   pinMode(hardware::BuzzerPin, BuzzerMode);
   pinMode(hardware::SensorPin, hardware::SensorActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
   Serial.begin(115200);
+  if (hardware::SensorFiltering.warmupMs > 0) {
+    Serial.printf("Sensor warming up for %lld s\n",
+                  static_cast<long long>(hardware::SensorFiltering.warmupMs / 1000));
+  }
 
   preferencesReady = preferences.begin("wallace", false);
   if (preferencesReady) {
@@ -395,9 +400,15 @@ void loop() {
   const uint32_t flags = config.flags;
   const bool levelHigh = digitalRead(hardware::SensorPin) == HIGH;
   const bool detected = sensor.update(levelHigh, nowMs);
+  if (!sensorWarmupLogged && !sensor.warmingUp(nowMs)) {
+    sensorWarmupLogged = true;
+    if (hardware::SensorFiltering.warmupMs > 0) {
+      Serial.println("Sensor ready");
+    }
+  }
   if (alarmState.update(nowMs, flags & ContinuousMode, config.revision,
                    levelHigh != hardware::SensorActiveHigh, detected)) {
-    Serial.println("Obstacle detected");
+    Serial.println("Detection");
     if (detections != nullptr && xQueueSend(detections, &nowMs, 0) != pdTRUE) {
       Serial.println("Detection discarded: queue full");
     }

@@ -55,6 +55,44 @@ void prototypeDetectsApproachAndRearmsOnDeparture() {
   TEST_ASSERT_TRUE(sensor.update(false, 3250));
 }
 
+void warmupTracksStateWithoutReporting() {
+  DetectionInput sensor(true, {1000, 50, 50, 0});
+  TEST_ASSERT_FALSE(sensor.update(true, 0));
+  TEST_ASSERT_FALSE(sensor.update(true, 50));
+  TEST_ASSERT_TRUE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(true, 1500));
+  TEST_ASSERT_FALSE(sensor.update(false, 1600));
+  TEST_ASSERT_FALSE(sensor.update(false, 1650));
+  TEST_ASSERT_FALSE(sensor.update(true, 1700));
+  TEST_ASSERT_TRUE(sensor.update(true, 1750));
+}
+
+void minimumActiveTimeRejectsSpikes() {
+  DetectionInput sensor(true, {0, 400, 50, 0});
+  TEST_ASSERT_FALSE(sensor.update(true, 0));
+  TEST_ASSERT_FALSE(sensor.update(true, 399));
+  TEST_ASSERT_FALSE(sensor.update(false, 399));
+  TEST_ASSERT_FALSE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(true, 1000));
+  TEST_ASSERT_FALSE(sensor.update(true, 1399));
+  TEST_ASSERT_TRUE(sensor.update(true, 1400));
+}
+
+void cooldownDropsRepeatedActivations() {
+  DetectionInput sensor(true, {0, 50, 50, 3000});
+  TEST_ASSERT_FALSE(sensor.update(true, 0));
+  TEST_ASSERT_TRUE(sensor.update(true, 50));
+  TEST_ASSERT_FALSE(sensor.update(false, 500));
+  TEST_ASSERT_FALSE(sensor.update(false, 550));
+  TEST_ASSERT_FALSE(sensor.update(true, 1000));
+  TEST_ASSERT_FALSE(sensor.update(true, 1050));
+  TEST_ASSERT_TRUE(sensor.active());
+  TEST_ASSERT_FALSE(sensor.update(false, 3000));
+  TEST_ASSERT_FALSE(sensor.update(false, 3050));
+  TEST_ASSERT_FALSE(sensor.update(true, 3100));
+  TEST_ASSERT_TRUE(sensor.update(true, 3150));
+}
+
 void synchronizationRecoversEarlierDetectionTime() {
   DetectionClock clock;
   constexpr int64_t detectionMs = 650;
@@ -82,6 +120,9 @@ int main() {
   RUN_TEST(heldObstacleReportsOnceAndStableClearRearms);
   RUN_TEST(activeHighCanBeConfigured);
   RUN_TEST(prototypeDetectsApproachAndRearmsOnDeparture);
+  RUN_TEST(warmupTracksStateWithoutReporting);
+  RUN_TEST(minimumActiveTimeRejectsSpikes);
+  RUN_TEST(cooldownDropsRepeatedActivations);
   RUN_TEST(synchronizationRecoversEarlierDetectionTime);
   RUN_TEST(parsesUtcHttpDateAcrossLeapDays);
   return UNITY_END();
