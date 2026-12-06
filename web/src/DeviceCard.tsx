@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { dashboardCopy } from './language';
 import type { Language } from './language';
-import type { Detection, DetectionMode, Device, DeviceConfigUpdate } from './types';
+import { buzzerSounds } from './types';
+import type { BuzzerSound, Detection, DetectionMode, Device, DeviceConfigUpdate } from './types';
 
 interface DeviceCardProps {
   device: Device;
@@ -197,6 +198,20 @@ export default function DeviceCard({
               >
                 <option value="normal">{copy.normal}</option>
                 <option value="continuous">{copy.continuous}</option>
+              </select>
+            </label>
+            <label className="device-mode">
+              <span>{copy.sound}</span>
+              <select
+                value={device.sound ?? 'beep'}
+                disabled={savingConfig}
+                onChange={(event) => void saveConfig({ sound: event.target.value as BuzzerSound })}
+              >
+                {buzzerSounds.map((sound) => (
+                  <option key={sound} value={sound}>
+                    {copy.sounds[sound]}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="toggle">

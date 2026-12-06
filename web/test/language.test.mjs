@@ -20,3 +20,13 @@ test('translates alarm actions and names in the clear history prompt', () => {
   assert.equal(dashboardCopy['pt-BR'].confirmClear('ESP32'), 'Apagar o histórico de ESP32?');
   assert.equal(dashboardCopy['en-US'].confirmClear('ESP32'), 'Clear the history for ESP32?');
 });
+
+test('labels every buzzer sound preset in both languages', async () => {
+  const { buzzerSounds } = await import('../src/types.ts');
+  for (const language of ['pt-BR', 'en-US']) {
+    for (const sound of buzzerSounds) {
+      assert.ok(dashboardCopy[language].sounds[sound], `${language} ${sound}`);
+    }
+  }
+  assert.equal(dashboardCopy['pt-BR'].sounds.siren, 'Sirene');
+});

@@ -1,5 +1,8 @@
 export type DetectionMode = 'normal' | 'continuous';
 export type DetectionKind = 'detection' | 'alarm_active';
+export type BuzzerSound = 'beep' | 'siren' | 'chime' | 'two_tone';
+
+export const buzzerSounds: BuzzerSound[] = ['beep', 'siren', 'chime', 'two_tone'];
 
 export interface Device extends DeviceConfig {
   device_id: string;
@@ -15,10 +18,12 @@ export interface DeviceConfigUpdate {
   led_enabled: boolean;
   buzzer_enabled: boolean;
   mode?: DetectionMode;
+  sound?: BuzzerSound;
 }
 
 export interface DeviceConfig extends DeviceConfigUpdate {
   mode: DetectionMode;
+  sound: BuzzerSound;
   alarm_revision: number;
 }
 
