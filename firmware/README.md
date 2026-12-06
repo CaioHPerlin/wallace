@@ -28,6 +28,12 @@ Select `-e esp32dev-prototype` when the buzzer and LED both use active-low wirin
 
 The prototype sensor holds `OUT` at `HIGH` with a clear beam. The firmware expects `LOW` when an obstacle enters the beam. Aim both sensor tips into clear space and adjust the trimmer until a hand in front of the tips triggers a detection, then verify that the sensor rearms when you remove the hand. Set `SensorActiveHigh` in `wallace/HardwareConfig.h` for modules that signal an obstacle with `HIGH`.
 
+### PIR sensor (HC-SR501)
+
+To use a PIR instead of the IR obstacle sensor, select `-e esp32dev-pir` (or `-e esp32dev-prototype-pir` with the active-low LED and buzzer) in PlatformIO, or uncomment `#define WALLACE_SENSOR_PIR` at the top of `wallace/HardwareConfig.h` in the Arduino IDE. Power the PIR from the `5V` pin; its `OUT` pin stays at 3.3 V and connects to GPIO 27. Set the hold-time trimpot to its minimum and the jumper to repeat trigger (H).
+
+The PIR preset filters false triggers in firmware. Detections are ignored for the first 60 seconds after boot while the sensor settles, and the serial monitor prints `Sensor ready` when it ends. The output must stay `HIGH` for 400 ms before it counts, which rejects short spikes such as those caused by Wi-Fi transmissions. After a detection, another one is accepted only after the output returns to `LOW` and at least 3 seconds have passed. Tune these values in `SensorFiltering` in `wallace/HardwareConfig.h`. The IR obstacle sensor keeps the default filter: 50 ms in each direction, no warm-up, and no cooldown.
+
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
 ## Configure, build, and flash
