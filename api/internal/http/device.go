@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	nethttp "net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -99,6 +100,7 @@ func (h *DeviceHandler) updateConfig(w nethttp.ResponseWriter, r *nethttp.Reques
 		LEDEnabled    bool    `json:"led_enabled"`
 		BuzzerEnabled bool    `json:"buzzer_enabled"`
 		Mode          *string `json:"mode"`
+		Sound         *string `json:"sound"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, nethttp.StatusBadRequest, "invalid request body")
@@ -112,6 +114,13 @@ func (h *DeviceHandler) updateConfig(w nethttp.ResponseWriter, r *nethttp.Reques
 			return
 		}
 		config.Mode = *body.Mode
+	}
+	if body.Sound != nil {
+		if !slices.Contains(database.Sounds, *body.Sound) {
+			writeError(w, nethttp.StatusBadRequest, "invalid sound")
+			return
+		}
+		config.Sound = *body.Sound
 	}
 	cfg, err := h.store.UpdateConfig(r.Context(), chi.URLParam(r, "deviceID"), config)
 	if err != nil {

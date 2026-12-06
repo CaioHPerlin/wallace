@@ -238,7 +238,7 @@ paths:
                 $ref: "#/components/schemas/DeviceConfig"
     put:
       summary: Update actuator configuration
-      description: An omitted `mode` preserves the current mode. Changing mode advances the alarm revision.
+      description: An omitted `mode` or `sound` preserves the current value. Changing mode advances the alarm revision.
       tags: [Configuration]
       operationId: updateDeviceConfig
       security:
@@ -480,11 +480,16 @@ components:
         mode:
           type: string
           enum: [normal, continuous]
+        sound:
+          type: string
+          enum: [beep, siren, chime, two_tone]
+          description: Passive buzzer preset. Firmware built for an active buzzer ignores it.
+          example: siren
     DeviceConfig:
       allOf:
         - $ref: "#/components/schemas/DeviceConfigInput"
         - type: object
-          required: [mode, alarm_revision]
+          required: [mode, sound, alarm_revision]
           properties:
             alarm_revision:
               type: integer

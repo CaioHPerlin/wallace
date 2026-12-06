@@ -56,6 +56,9 @@ func (f *fakeStore) UpdateConfig(_ context.Context, _ string, cfg database.Devic
 	if cfg.Mode == "" {
 		cfg.Mode = f.config.Mode
 	}
+	if cfg.Sound == "" {
+		cfg.Sound = f.config.Sound
+	}
 	f.config = cfg
 	return cfg, nil
 }
@@ -245,6 +248,15 @@ func TestAlarmCommandsAndReports(t *testing.T) {
 		t.Fatalf("unexpected config: %+v", store.config)
 	}
 	request(nethttp.MethodPut, "/config", `{"mode":"other"}`, 400)
+	request(nethttp.MethodPut, "/config", `{"led_enabled":true,"buzzer_enabled":true,"sound":"siren"}`, 200)
+	if store.config.Sound != "siren" || store.config.Mode != database.ModeContinuous {
+		t.Fatalf("unexpected sound config: %+v", store.config)
+	}
+	request(nethttp.MethodPut, "/config", `{"led_enabled":true,"buzzer_enabled":true}`, 200)
+	if store.config.Sound != "siren" {
+		t.Fatalf("omitted sound changed the preset: %+v", store.config)
+	}
+	request(nethttp.MethodPut, "/config", `{"sound":"horn"}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true,"alarm_revision":3}`, 200)
 	if store.alarmReport == nil || !store.alarmReport.Active || store.alarmReport.Revision != 3 {

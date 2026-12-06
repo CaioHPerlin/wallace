@@ -13,7 +13,11 @@ const (
 	ModeContinuous  = "continuous"
 	KindDetection   = "detection"
 	KindAlarmActive = "alarm_active"
+	SoundBeep       = "beep"
 )
+
+// Sounds lists the passive buzzer presets the firmware can play.
+var Sounds = []string{SoundBeep, "siren", "chime", "two_tone"}
 
 var ErrAlarmNotRearmable = errors.New("alarm is not rearmable at this revision")
 
@@ -27,6 +31,7 @@ type DeviceConfig struct {
 	LEDEnabled    bool   `json:"led_enabled"`
 	BuzzerEnabled bool   `json:"buzzer_enabled"`
 	Mode          string `json:"mode"`
+	Sound         string `json:"sound"`
 	AlarmRevision int64  `json:"alarm_revision"`
 }
 
@@ -50,12 +55,12 @@ type Detection struct {
 	Kind string `json:"kind"`
 }
 
-const statusColumns = `led_enabled, buzzer_enabled, mode, alarm_revision, last_heartbeat,
+const statusColumns = `led_enabled, buzzer_enabled, mode, sound, alarm_revision, last_heartbeat,
 	applied_alarm_revision IS NOT NULL, alarm_active,
 	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false)`
 
 func (s *DeviceStatus) scanFields() []any {
-	return []any{&s.LEDEnabled, &s.BuzzerEnabled, &s.Mode, &s.AlarmRevision,
+	return []any{&s.LEDEnabled, &s.BuzzerEnabled, &s.Mode, &s.Sound, &s.AlarmRevision,
 		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending}
 }
 
@@ -105,8 +110,8 @@ func (p *Postgres) GetConfig(ctx context.Context, id string) (DeviceConfig, erro
 	}
 
 	var c DeviceConfig
-	err := p.pool.QueryRow(ctx, `SELECT led_enabled, buzzer_enabled, mode, alarm_revision FROM devices WHERE id = $1`, id).
-		Scan(&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.AlarmRevision)
+	err := p.pool.QueryRow(ctx, `SELECT led_enabled, buzzer_enabled, mode, sound, alarm_revision FROM devices WHERE id = $1`, id).
+		Scan(&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.Sound, &c.AlarmRevision)
 	if err != nil {
 		return DeviceConfig{}, err
 	}
@@ -115,18 +120,20 @@ func (p *Postgres) GetConfig(ctx context.Context, id string) (DeviceConfig, erro
 
 func (p *Postgres) UpdateConfig(ctx context.Context, id string, cfg DeviceConfig) (DeviceConfig, error) {
 	err := p.pool.QueryRow(ctx, `
-		INSERT INTO devices (id, led_enabled, buzzer_enabled, mode, alarm_revision)
-		VALUES ($1, $2, $3, COALESCE(NULLIF($4, ''), 'normal'), CASE WHEN $4 = 'continuous' THEN 1 ELSE 0 END)
+		INSERT INTO devices (id, led_enabled, buzzer_enabled, mode, alarm_revision, sound)
+		VALUES ($1, $2, $3, COALESCE(NULLIF($4, ''), 'normal'), CASE WHEN $4 = 'continuous' THEN 1 ELSE 0 END,
+		        COALESCE(NULLIF($5, ''), 'beep'))
 		ON CONFLICT (id) DO UPDATE
 		SET led_enabled = EXCLUDED.led_enabled,
 		    buzzer_enabled = EXCLUDED.buzzer_enabled,
 		    alarm_active = CASE WHEN $4 <> '' AND devices.mode <> $4 THEN false ELSE devices.alarm_active END,
 		    alarm_revision = devices.alarm_revision + CASE WHEN $4 <> '' AND devices.mode <> $4 THEN 1 ELSE 0 END,
 		    mode = COALESCE(NULLIF($4, ''), devices.mode),
+		    sound = COALESCE(NULLIF($5, ''), devices.sound),
 		    updated_at = now()
-		RETURNING led_enabled, buzzer_enabled, mode, alarm_revision`,
-		id, cfg.LEDEnabled, cfg.BuzzerEnabled, cfg.Mode).
-		Scan(&cfg.LEDEnabled, &cfg.BuzzerEnabled, &cfg.Mode, &cfg.AlarmRevision)
+		RETURNING led_enabled, buzzer_enabled, mode, sound, alarm_revision`,
+		id, cfg.LEDEnabled, cfg.BuzzerEnabled, cfg.Mode, cfg.Sound).
+		Scan(&cfg.LEDEnabled, &cfg.BuzzerEnabled, &cfg.Mode, &cfg.Sound, &cfg.AlarmRevision)
 	if err != nil {
 		return DeviceConfig{}, err
 	}
