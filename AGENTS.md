@@ -9,13 +9,25 @@ Use English for all repository content: source code, identifiers, comments, docu
 - `api/cmd/server/` is the API composition root; `api/internal/` owns configuration, persistence, HTTP handlers, and server lifecycle.
 - `api/` contains the Go service and its tests.
 - `web/` contains the React and TypeScript dashboard, built with Vite and served by Caddy.
-- `firmware/` contains integration notes for the ESP32 team; firmware is developed and flashed separately.
+- `firmware/` contains the ESP32 sketch, its PlatformIO project, and native tests.
+- `scripts/` contains the shell helpers behind the `Makefile`.
 - `docs/` contains the HTTP API contract and integration guidance.
 - `compose.yml` runs the API, dashboard, and PostgreSQL for local development.
 
 Keep API behavior and its contract aligned. Update `docs/api.yaml` when endpoint paths or payloads change, and link firmware contributors to that contract.
 
 ## Development Commands
+
+The root `Makefile` wraps the common workflows; `make` lists every target.
+
+- `make up` builds and starts the stack in the background, waits for `/api/health/ready`, and prints the dashboard and ESP32 API URLs. `make down`, `make logs`, and `make ps` control it.
+- `make wifi` writes the ignored `firmware/wallace/secrets.h` from the Wi-Fi SSID and password, this computer's LAN IP (`make ip`, override with `API_HOST=`), and `API_TOKEN` from `.env`. Rerun it after changing networks.
+- `make esp` builds, uploads, and monitors the firmware. `make fw-build`, `make flash`, and `make monitor` run each step. Select the PlatformIO environment with `ENV=` (default `esp32dev-prototype`) and the serial port with `PORT=`.
+- `make demo` runs `up`, `wifi`, and `esp` in order.
+- `make test` runs the Go, firmware native, and dashboard tests and builds the dashboard; `make lint` runs `gofmt`, `go vet`, ESLint, and the Prettier check.
+- `make devices` lists the devices the API knows; `make doctor` checks tools, configuration, the serial port, and the API.
+
+The underlying commands:
 
 - `docker compose up --build` builds and starts the local stack.
 - `docker compose down` stops the stack while preserving database data.
