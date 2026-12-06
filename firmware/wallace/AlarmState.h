@@ -33,6 +33,13 @@ class AlarmState {
   bool normalAlert(int64_t now) const { return !continuous_ && now < normalUntil_; }
   bool buzzerPulse(int64_t now) const { return active() && (now - startedAt_) % 400 < 200; }
 
+  // Milliseconds since the current alert started, or -1 while silent.
+  int64_t alertElapsed(int64_t now) const {
+    if (active()) return now - startedAt_;
+    if (normalAlert(now)) return now - (normalUntil_ - 1000);
+    return -1;
+  }
+
  private:
   bool continuous_ = false;
   bool ready_ = false;

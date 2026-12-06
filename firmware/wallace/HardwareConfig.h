@@ -41,4 +41,13 @@ constexpr bool BuzzerOpenDrain = true;
 constexpr bool BuzzerActiveHigh = true;
 constexpr bool BuzzerOpenDrain = false;
 #endif
+
+// A passive buzzer has no oscillator, so the firmware drives it with a PWM tone
+// and plays the sound preset chosen on the dashboard. Wire GPIO 25 to its + leg
+// through a 100–220 Ω resistor and its − leg to GND.
+#ifdef WALLACE_BUZZER_PASSIVE
+constexpr bool BuzzerPassive = true;
+#else
+constexpr bool BuzzerPassive = false;
+#endif
 }  // namespace hardware

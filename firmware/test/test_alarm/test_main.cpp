@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include "AlarmState.h"
+#include "SoundPreset.h"
 
 void setUp() {}
 void tearDown() {}
@@ -60,11 +61,49 @@ void reportsResumeWithoutReplayingOfflineIntervals() {
   TEST_ASSERT_TRUE(reports.due(43000, true, 2));
 }
 
+void alertElapsedTracksTheSoundingAlert() {
+  AlarmState alarm;
+  TEST_ASSERT_EQUAL_INT64(-1, alarm.alertElapsed(0));
+  alarm.update(100, false, 0, false, true);
+  TEST_ASSERT_EQUAL_INT64(0, alarm.alertElapsed(100));
+  TEST_ASSERT_EQUAL_INT64(999, alarm.alertElapsed(1099));
+  TEST_ASSERT_EQUAL_INT64(-1, alarm.alertElapsed(1100));
+
+  AlarmState continuous;
+  continuous.update(0, true, 1, true, false);
+  continuous.update(50, true, 1, true, false);
+  continuous.update(200, true, 1, false, true);
+  TEST_ASSERT_EQUAL_INT64(5000, continuous.alertElapsed(5200));
+}
+
+void soundPresetsParseAndRepeat() {
+  Sound sound = Sound::Beep;
+  TEST_ASSERT_TRUE(parseSound("siren", sound));
+  TEST_ASSERT_EQUAL(Sound::Siren, sound);
+  TEST_ASSERT_FALSE(parseSound("unknown", sound));
+  TEST_ASSERT_EQUAL(Sound::Siren, sound);
+  TEST_ASSERT_EQUAL_STRING("two_tone", soundName(Sound::TwoTone));
+
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Beep, -1));
+  TEST_ASSERT_EQUAL_UINT16(2700, soundFrequency(Sound::Beep, 0));
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Beep, 200));
+  TEST_ASSERT_EQUAL_UINT16(1200, soundFrequency(Sound::Siren, 0));
+  TEST_ASSERT_EQUAL_UINT16(2600, soundFrequency(Sound::Siren, 500));
+  TEST_ASSERT_EQUAL_UINT16(1200, soundFrequency(Sound::Siren, 1000));
+  TEST_ASSERT_EQUAL_UINT16(2637, soundFrequency(Sound::Chime, 100));
+  TEST_ASSERT_EQUAL_UINT16(2093, soundFrequency(Sound::Chime, 300));
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Chime, 900));
+  TEST_ASSERT_EQUAL_UINT16(2600, soundFrequency(Sound::TwoTone, 0));
+  TEST_ASSERT_EQUAL_UINT16(1800, soundFrequency(Sound::TwoTone, 250));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(normalAlertLastsOneSecond);
   RUN_TEST(continuousAlarmPulsesAndLatchesUntilRearmed);
   RUN_TEST(bootInContinuousModeRequiresClearBeam);
   RUN_TEST(reportsResumeWithoutReplayingOfflineIntervals);
+  RUN_TEST(alertElapsedTracksTheSoundingAlert);
+  RUN_TEST(soundPresetsParseAndRepeat);
   return UNITY_END();
 }

@@ -14,6 +14,7 @@
 #include "DetectionClock.h"
 #include "DetectionInput.h"
 #include "HardwareConfig.h"
+#include "SoundPreset.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -42,6 +43,10 @@ constexpr uint32_t WiFiConnected = 1 << 2;
 constexpr uint32_t ApiReachable = 1 << 3;
 constexpr uint32_t ObstaclePresent = 1 << 4;
 constexpr uint32_t ContinuousMode = 1 << 5;
+constexpr uint32_t SoundShift = 8;
+constexpr uint32_t SoundMask = 0x7 << SoundShift;
+constexpr uint32_t StoredFlags = AllActuatorsEnabled | ContinuousMode | SoundMask;
+constexpr uint8_t BuzzerChannel = 0;
 
 struct DeviceSettings {
   uint32_t flags;
@@ -89,6 +94,19 @@ AlarmStatus readAlarmStatus() {
 
 void setActuator(uint8_t pin, bool activeHigh, bool on) {
   digitalWrite(pin, on == activeHigh ? HIGH : LOW);
+}
+
+Sound soundOf(uint32_t flags) {
+  const auto index = static_cast<uint8_t>((flags & SoundMask) >> SoundShift);
+  return index < SoundCount ? static_cast<Sound>(index) : Sound::Beep;
+}
+
+void playTone(uint16_t frequency) {
+  static uint16_t current = UINT16_MAX;
+  if (frequency != current) {
+    ledcWriteTone(BuzzerChannel, frequency);
+    current = frequency;
+  }
 }
 
 int64_t monotonicMs() {
@@ -150,7 +168,9 @@ void applyDeviceConfig(const String& response) {
     return;
   }
 
-  uint32_t flags = continuous ? ContinuousMode : 0;
+  Sound sound = Sound::Beep;
+  parseSound(config["sound"] | "beep", sound);
+  uint32_t flags = (continuous ? ContinuousMode : 0) | static_cast<uint32_t>(sound) << SoundShift;
   if (config["led_enabled"].as<bool>()) {
     flags |= LedEnabled;
   }
@@ -164,9 +184,10 @@ void applyDeviceConfig(const String& response) {
   settings = next;
   portEXIT_CRITICAL(&deviceStateLock);
   if (previous.flags != flags || previous.revision != revision) {
-    Serial.printf("Config updated: mode %s, revision %lu, LED %s, buzzer %s\n",
+    Serial.printf("Config updated: mode %s, revision %lu, LED %s, buzzer %s, sound %s\n",
                   continuous ? "continuous" : "normal", static_cast<unsigned long>(revision),
-                  flags & LedEnabled ? "on" : "off", flags & BuzzerEnabled ? "on" : "off");
+                  flags & LedEnabled ? "on" : "off", flags & BuzzerEnabled ? "on" : "off",
+                  soundName(sound));
   }
   if (preferencesReady && (savedSettings.flags != flags || savedSettings.revision != revision)) {
     const uint32_t stored[] = {flags, revision};
@@ -358,8 +379,14 @@ void setup() {
   // Load the idle levels before enabling either output.
   setActuator(hardware::LedPin, hardware::LedActiveHigh, false);
   pinMode(hardware::LedPin, OUTPUT);
-  setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, false);
-  pinMode(hardware::BuzzerPin, BuzzerMode);
+  if (hardware::BuzzerPassive) {
+    ledcSetup(BuzzerChannel, 2000, 8);
+    ledcAttachPin(hardware::BuzzerPin, BuzzerChannel);
+    playTone(0);
+  } else {
+    setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, false);
+    pinMode(hardware::BuzzerPin, BuzzerMode);
+  }
   pinMode(hardware::SensorPin, hardware::SensorActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
   Serial.begin(115200);
   if (hardware::SensorFiltering.warmupMs > 0) {
@@ -372,7 +399,7 @@ void setup() {
     uint32_t stored[] = {AllActuatorsEnabled, 0};
     if (preferences.getBytesLength("settings") == sizeof(stored) &&
         preferences.getBytes("settings", stored, sizeof(stored)) == sizeof(stored)) {
-      savedSettings = {stored[0] & (AllActuatorsEnabled | ContinuousMode), stored[1]};
+      savedSettings = {stored[0] & StoredFlags, stored[1]};
     } else {
       savedSettings.flags = preferences.getUChar("actuators", AllActuatorsEnabled) & AllActuatorsEnabled;
     }
@@ -418,7 +445,12 @@ void loop() {
   const bool ledOn = (normalAlert || alarmState.active()) && (flags & LedEnabled);
   const bool buzzerOn = alarmState.buzzerPulse(nowMs) || (normalAlert && (flags & BuzzerEnabled));
   setActuator(hardware::LedPin, hardware::LedActiveHigh, ledOn);
-  setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, buzzerOn);
+  if (hardware::BuzzerPassive) {
+    const bool sounding = alarmState.active() || (normalAlert && (flags & BuzzerEnabled));
+    playTone(sounding ? soundFrequency(soundOf(flags), alarmState.alertElapsed(nowMs)) : 0);
+  } else {
+    setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, buzzerOn);
+  }
   portENTER_CRITICAL(&deviceStateLock);
   alarmStatus = {alarmState.active(), config.revision};
   portEXIT_CRITICAL(&deviceStateLock);
