@@ -34,6 +34,10 @@ To use a PIR instead of the IR obstacle sensor, select `-e esp32dev-pir` (or `-e
 
 The PIR preset filters false triggers in firmware. Detections are ignored for the first 60 seconds after boot while the sensor settles, and the serial monitor prints `Sensor ready` when it ends. The output must stay `HIGH` for 400 ms before it counts, which rejects short spikes such as those caused by Wi-Fi transmissions. After a detection, another one is accepted only after the output returns to `LOW` and at least 3 seconds have passed. Tune these values in `SensorFiltering` in `wallace/HardwareConfig.h`. The IR obstacle sensor keeps the default filter: 50 ms in each direction, no warm-up, and no cooldown.
 
+### Passive buzzer and sound presets
+
+Select `-e esp32dev-pir-passive` for a PIR with an active-high LED and a passive buzzer. A passive buzzer has no oscillator, so the firmware drives GPIO 25 with a PWM tone. Connect GPIO 25 to the buzzer's `+` leg through a 100–220 Ω resistor and its `−` leg to `GND`. Choose the sound on the dashboard: `beep`, `siren`, `chime`, or `two_tone`. Each pattern repeats every second and plays for one second in Normal mode and until rearmed in Continuous detection. Arduino IDE users can define `WALLACE_BUZZER_PASSIVE` at the top of `wallace/HardwareConfig.h`. Firmware built for an active buzzer ignores the preset.
+
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
 ## Configure, build, and flash
