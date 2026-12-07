@@ -237,21 +237,6 @@ export default function App() {
 
   return (
     <main className="page-shell">
-      {alerting.length > 0 && (
-        <div className="alarm-banner" role="alert">
-          {alerting.map((device) => (
-            <div key={device.device_id} className="alarm-banner-item">
-              <span className="alarm-banner-icon" aria-hidden="true">
-                !
-              </span>
-              <strong>{copy.alarmBanner(device.name || device.device_id)}</strong>
-              <button type="button" onClick={() => void handleDisarm(device.device_id)}>
-                {copy.disarm}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
       <header className="topbar">
         <a className="brand" href="/" aria-label={copy.home}>
           <span className="brand-mark" aria-hidden="true">
