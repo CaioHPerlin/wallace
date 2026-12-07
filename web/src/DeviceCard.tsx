@@ -3,7 +3,7 @@ import { dashboardCopy } from './language';
 import type { Language } from './language';
 import { buzzerSounds } from './types';
 import { warmupSecondsLeft } from './warmup';
-import SensorTimingForm from './SensorTimingForm';
+import SensorSettingsDialog from './SensorSettingsDialog';
 import type {
   BuzzerSound,
   Detection,
@@ -48,6 +48,7 @@ export default function DeviceCard({
   const [clearing, setClearing] = useState(false);
   const [rearming, setRearming] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -188,6 +189,21 @@ export default function DeviceCard({
           <button
             type="button"
             className="history-clear"
+            aria-label={copy.settings}
+            title={copy.settings}
+            onClick={(event) => {
+              event.stopPropagation();
+              setSettingsOpen(true);
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="history-clear"
             aria-label={copy.clearHistory}
             title={copy.clearHistory}
             disabled={clearing}
@@ -203,6 +219,15 @@ export default function DeviceCard({
         </div>
       </div>
 
+      {settingsOpen && (
+        <SensorSettingsDialog
+          open
+          timing={device}
+          copy={copy}
+          onClose={() => setSettingsOpen(false)}
+          onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}
+        />
+      )}
       {warmupLeft > 0 && (
         <div className="device-alarm is-warmup">
           <span className="warmup-status" role="status">
@@ -285,13 +310,6 @@ export default function DeviceCard({
           {continuous && <p className="device-mode-note">{copy.buzzerNote}</p>}
           {!device.alarm_supported && <p className="device-mode-note">{copy.updateNote}</p>}
           {!device.online && <p className="device-mode-note">{copy.reconnectNote}</p>}
-
-          <SensorTimingForm
-            key={`${device.warmup_s}-${device.min_active_ms}-${device.cooldown_s}`}
-            timing={device}
-            copy={copy}
-            onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}
-          />
 
           <div className="detection-list">
             <h3>{copy.recentDetections}</h3>
