@@ -106,7 +106,7 @@ export default function DeviceSettingsDialog({
             ))}
           </select>
         </label>
-        <label className="settings-field">
+        <label className="settings-field is-toggle">
           <span className="settings-label">LED</span>
           <input
             type="checkbox"
@@ -115,7 +115,7 @@ export default function DeviceSettingsDialog({
             onChange={() => setConfig({ ...config, led_enabled: !config.led_enabled })}
           />
         </label>
-        <label className="settings-field">
+        <label className="settings-field is-toggle">
           <span className="settings-label">{copy.buzzer}</span>
           <input
             type="checkbox"

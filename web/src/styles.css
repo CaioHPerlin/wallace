@@ -1094,7 +1094,7 @@ h2 {
 }
 
 .trigger-duration {
-  margin-left: 10px;
+  display: block;
   color: var(--muted);
   font-size: 0.85em;
 }
@@ -1102,4 +1102,9 @@ h2 {
 .device-details .device-heartbeat {
   margin: 14px 0 0;
   color: var(--muted);
+}
+
+.settings-field.is-toggle {
+  flex-direction: row;
+  align-items: center;
 }
