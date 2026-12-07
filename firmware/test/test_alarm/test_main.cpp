@@ -6,11 +6,11 @@
 void setUp() {}
 void tearDown() {}
 
-void normalAlertLastsOneSecond() {
+void testAlertLastsThreeSeconds() {
   AlarmState alarm;
   TEST_ASSERT_TRUE(alarm.update(100, false, 0, false, true));
-  TEST_ASSERT_TRUE(alarm.normalAlert(1099));
-  TEST_ASSERT_FALSE(alarm.normalAlert(1100));
+  TEST_ASSERT_TRUE(alarm.normalAlert(3099));
+  TEST_ASSERT_FALSE(alarm.normalAlert(3100));
   TEST_ASSERT_FALSE(alarm.active());
 }
 
@@ -66,8 +66,8 @@ void alertElapsedTracksTheSoundingAlert() {
   TEST_ASSERT_EQUAL_INT64(-1, alarm.alertElapsed(0));
   alarm.update(100, false, 0, false, true);
   TEST_ASSERT_EQUAL_INT64(0, alarm.alertElapsed(100));
-  TEST_ASSERT_EQUAL_INT64(999, alarm.alertElapsed(1099));
-  TEST_ASSERT_EQUAL_INT64(-1, alarm.alertElapsed(1100));
+  TEST_ASSERT_EQUAL_INT64(2999, alarm.alertElapsed(3099));
+  TEST_ASSERT_EQUAL_INT64(-1, alarm.alertElapsed(3100));
 
   AlarmState continuous;
   continuous.update(0, true, 1, true, false);
@@ -107,7 +107,7 @@ void soundPresetsParseAndRepeat() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(normalAlertLastsOneSecond);
+  RUN_TEST(testAlertLastsThreeSeconds);
   RUN_TEST(continuousAlarmPulsesAndLatchesUntilRearmed);
   RUN_TEST(bootInContinuousModeRequiresClearBeam);
   RUN_TEST(reportsResumeWithoutReplayingOfflineIntervals);

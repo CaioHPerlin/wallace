@@ -1,8 +1,8 @@
 import type { Device } from './types';
 
-// A normal-mode alert sounds for one second; the banner stays a little longer so
-// it is noticed from across the room.
-export const detectionAlertMs = 5000;
+// Matches TestAlertMs in firmware/wallace/AlarmState.h, so the card lights up for
+// as long as the LED and buzzer in Test mode.
+export const detectionAlertMs = 3000;
 
 export function alertingDevices(
   devices: Device[],

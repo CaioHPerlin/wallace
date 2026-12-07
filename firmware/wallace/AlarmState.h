@@ -2,6 +2,10 @@
 
 #include <stdint.h>
 
+// How long a Test-mode alert lasts. The dashboard highlights a detection for the
+// same time (detectionAlertMs in web/src/alerts.ts), so keep the two in sync.
+constexpr int64_t TestAlertMs = 3000;
+
 class AlarmState {
  public:
   bool update(int64_t now, bool continuous, uint32_t revision, bool beamClear, bool detected) {
@@ -20,7 +24,7 @@ class AlarmState {
     }
 
     if (!continuous_) {
-      if (detected) normalUntil_ = now + 1000;
+      if (detected) normalUntil_ = now + TestAlertMs;
       return detected;
     }
 
@@ -36,7 +40,7 @@ class AlarmState {
   // Milliseconds since the current alert started, or -1 while silent.
   int64_t alertElapsed(int64_t now) const {
     if (active()) return now - startedAt_;
-    if (normalAlert(now)) return now - (normalUntil_ - 1000);
+    if (normalAlert(now)) return now - (normalUntil_ - TestAlertMs);
     return -1;
   }
 
