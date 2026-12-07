@@ -503,6 +503,11 @@ components:
         alarm_revision:
           type: integer
           minimum: 0
+        warmup_remaining_s:
+          type: integer
+          minimum: 0
+          description: Seconds the sensor still ignores detections after boot. Omit or send 0 when ready.
+          example: 57
     DeviceStatus:
       allOf:
         - $ref: "#/components/schemas/DeviceConfig"
@@ -514,6 +519,9 @@ components:
             last_heartbeat:
               type: [integer, "null"]
               description: Unix timestamp in seconds; null before the first heartbeat.
+            warmup_until:
+              type: [integer, "null"]
+              description: Unix time in seconds when the sensor finishes warming up, from the latest heartbeat. Null when it reported no warm-up.
             alarm_supported:
               type: boolean
               description: The device has reported its supported alarm state.

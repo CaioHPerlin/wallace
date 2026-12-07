@@ -36,6 +36,7 @@ var schemaStatements = []string{
 		ADD COLUMN IF NOT EXISTS alarm_active boolean NOT NULL DEFAULT false`,
 	`ALTER TABLE detections ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'detection'`,
 	`ALTER TABLE devices ADD COLUMN IF NOT EXISTS sound text NOT NULL DEFAULT 'beep'`,
+	`ALTER TABLE devices ADD COLUMN IF NOT EXISTS warmup_until bigint`,
 }
 
 type Postgres struct {

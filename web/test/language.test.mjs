@@ -30,3 +30,12 @@ test('labels every buzzer sound preset in both languages', async () => {
   }
   assert.equal(dashboardCopy['pt-BR'].sounds.siren, 'Sirene');
 });
+
+test('counts the sensor warm-up down from the reported deadline', async () => {
+  const { warmupSecondsLeft } = await import('../src/warmup.ts');
+  assert.equal(warmupSecondsLeft(null, 0), 0);
+  assert.equal(warmupSecondsLeft(160, 100_000), 60);
+  assert.equal(warmupSecondsLeft(160, 159_200), 1);
+  assert.equal(warmupSecondsLeft(160, 161_000), 0);
+  assert.equal(dashboardCopy['pt-BR'].warmingUp(42), 'Aquecendo 42s');
+});

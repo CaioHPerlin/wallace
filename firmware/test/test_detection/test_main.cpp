@@ -67,6 +67,15 @@ void warmupTracksStateWithoutReporting() {
   TEST_ASSERT_TRUE(sensor.update(true, 1750));
 }
 
+void warmupRemainingCountsDown() {
+  DetectionInput sensor(true, {60000, 400, 50, 3000});
+  TEST_ASSERT_EQUAL_INT64(60000, sensor.warmupRemainingMs(0));
+  TEST_ASSERT_EQUAL_INT64(1, sensor.warmupRemainingMs(59999));
+  TEST_ASSERT_EQUAL_INT64(0, sensor.warmupRemainingMs(60000));
+  DetectionInput ir(false);
+  TEST_ASSERT_EQUAL_INT64(0, ir.warmupRemainingMs(0));
+}
+
 void minimumActiveTimeRejectsSpikes() {
   DetectionInput sensor(true, {0, 400, 50, 0});
   TEST_ASSERT_FALSE(sensor.update(true, 0));
@@ -121,6 +130,7 @@ int main() {
   RUN_TEST(activeHighCanBeConfigured);
   RUN_TEST(prototypeDetectsApproachAndRearmsOnDeparture);
   RUN_TEST(warmupTracksStateWithoutReporting);
+  RUN_TEST(warmupRemainingCountsDown);
   RUN_TEST(minimumActiveTimeRejectsSpikes);
   RUN_TEST(cooldownDropsRepeatedActivations);
   RUN_TEST(synchronizationRecoversEarlierDetectionTime);

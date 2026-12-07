@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dashboardCopy } from './language';
 import type { Language } from './language';
 import { buzzerSounds } from './types';
+import { warmupSecondsLeft } from './warmup';
 import type { BuzzerSound, Detection, DetectionMode, Device, DeviceConfigUpdate } from './types';
 
 interface DeviceCardProps {
@@ -35,6 +36,15 @@ export default function DeviceCard({
   const [clearing, setClearing] = useState(false);
   const [rearming, setRearming] = useState(false);
   const [actionError, setActionError] = useState<ActionError | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  const warmupUntil = device.online ? device.warmup_until : null;
+  const warmupLeft = warmupSecondsLeft(warmupUntil, now);
+  useEffect(() => {
+    if (warmupUntil === null) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [warmupUntil]);
 
   const copy = dashboardCopy[language];
   const displayName = device.name || device.device_id;
@@ -147,6 +157,12 @@ export default function DeviceCard({
           )}
         </span>
         <div className="device-actions">
+          {warmupLeft > 0 && (
+            <span className="device-state is-warming" role="status">
+              <span className="spinner" aria-hidden="true" />
+              {copy.warmingUp(warmupLeft)}
+            </span>
+          )}
           <span className={`device-state ${device.online ? 'is-online' : 'is-offline'}`}>
             {device.online ? copy.online : copy.offline}
           </span>

@@ -134,14 +134,15 @@ func (h *DeviceHandler) heartbeat(w nethttp.ResponseWriter, r *nethttp.Request) 
 	var body struct {
 		Active   *bool  `json:"alarm_active"`
 		Revision *int64 `json:"alarm_revision"`
+		Warmup   int64  `json:"warmup_remaining_s"`
 	}
 	var alarm *database.AlarmReport
 	if err := json.NewDecoder(r.Body).Decode(&body); !errors.Is(err, io.EOF) {
-		if err != nil || body.Active == nil || body.Revision == nil || *body.Revision < 0 {
+		if err != nil || body.Active == nil || body.Revision == nil || *body.Revision < 0 || body.Warmup < 0 {
 			writeError(w, nethttp.StatusBadRequest, "invalid alarm report")
 			return
 		}
-		alarm = &database.AlarmReport{Active: *body.Active, Revision: *body.Revision}
+		alarm = &database.AlarmReport{Active: *body.Active, Revision: *body.Revision, WarmupRemaining: body.Warmup}
 	}
 	deviceID := chi.URLParam(r, "deviceID")
 	if err := h.store.RecordHeartbeat(r.Context(), deviceID, alarm); err != nil {

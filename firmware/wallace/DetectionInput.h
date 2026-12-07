@@ -45,6 +45,9 @@ class DetectionInput {
 
   bool active() const { return stableActive_; }
   bool warmingUp(int64_t nowMs) const { return nowMs < filter_.warmupMs; }
+  int64_t warmupRemainingMs(int64_t nowMs) const {
+    return warmingUp(nowMs) ? filter_.warmupMs - nowMs : 0;
+  }
 
  private:
   const bool activeHigh_;

@@ -284,9 +284,12 @@ void networkTask(void*) {
     const AlarmStatus report = readAlarmStatus();
     const int64_t heartbeatNow = monotonicMs();
     if (heartbeatNow >= nextHeartbeatAttempt && (heartbeatNow >= nextHeartbeat || report != lastReported)) {
-      char body[80];
-      snprintf(body, sizeof(body), "{\"alarm_active\":%s,\"alarm_revision\":%lu}",
-               report.active ? "true" : "false", static_cast<unsigned long>(report.revision));
+      const int64_t warmupMs = sensor.warmupRemainingMs(heartbeatNow);
+      char body[112];
+      snprintf(body, sizeof(body),
+               "{\"alarm_active\":%s,\"alarm_revision\":%lu,\"warmup_remaining_s\":%lld}",
+               report.active ? "true" : "false", static_cast<unsigned long>(report.revision),
+               static_cast<long long>((warmupMs + 999) / 1000));
       const int status = apiRequest(heartbeatUrl, body, nullptr, clock);
       recordRequestStatus("Heartbeat", status, status == HTTP_CODE_OK);
       if (status == HTTP_CODE_OK) {

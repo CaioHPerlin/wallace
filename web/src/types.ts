@@ -12,6 +12,7 @@ export interface Device extends DeviceConfig {
   alarm_supported: boolean;
   alarm_active: boolean;
   rearm_pending: boolean;
+  warmup_until: number | null;
 }
 
 export interface DeviceConfigUpdate {

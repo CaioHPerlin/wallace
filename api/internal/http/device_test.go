@@ -262,6 +262,11 @@ func TestAlarmCommandsAndReports(t *testing.T) {
 	if store.alarmReport == nil || !store.alarmReport.Active || store.alarmReport.Revision != 3 {
 		t.Fatalf("unexpected report: %+v", store.alarmReport)
 	}
+	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":false,"alarm_revision":3,"warmup_remaining_s":57}`, 200)
+	if store.alarmReport.WarmupRemaining != 57 {
+		t.Fatalf("unexpected warm-up report: %+v", store.alarmReport)
+	}
+	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":false,"alarm_revision":3,"warmup_remaining_s":-1}`, 400)
 	request(nethttp.MethodPost, "/alarm/rearm", `{"alarm_revision":3}`, 204)
 	if store.rearmRevision != 3 {
 		t.Fatalf("requested revision = %d", store.rearmRevision)

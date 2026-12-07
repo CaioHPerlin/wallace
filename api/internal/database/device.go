@@ -42,11 +42,14 @@ type DeviceStatus struct {
 	AlarmSupported bool   `json:"alarm_supported"`
 	AlarmActive    bool   `json:"alarm_active"`
 	RearmPending   bool   `json:"rearm_pending"`
+	WarmupUntil    *int64 `json:"warmup_until"`
 }
 
 type AlarmReport struct {
 	Active   bool
 	Revision int64
+	// WarmupRemaining is how many seconds the sensor still ignores detections after boot.
+	WarmupRemaining int64
 }
 
 type Detection struct {
@@ -57,11 +60,11 @@ type Detection struct {
 
 const statusColumns = `led_enabled, buzzer_enabled, mode, sound, alarm_revision, last_heartbeat,
 	applied_alarm_revision IS NOT NULL, alarm_active,
-	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false)`
+	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false), warmup_until`
 
 func (s *DeviceStatus) scanFields() []any {
 	return []any{&s.LEDEnabled, &s.BuzzerEnabled, &s.Mode, &s.Sound, &s.AlarmRevision,
-		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending}
+		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending, &s.WarmupUntil}
 }
 
 func (p *Postgres) ListDevices(ctx context.Context) ([]Device, error) {
@@ -143,18 +146,21 @@ func (p *Postgres) UpdateConfig(ctx context.Context, id string, cfg DeviceConfig
 func (p *Postgres) RecordHeartbeat(ctx context.Context, id string, alarm *AlarmReport) error {
 	var revision *int64
 	var active bool
+	var warmup int64
 	if alarm != nil {
 		revision = &alarm.Revision
 		active = alarm.Active
+		warmup = alarm.WarmupRemaining
 	}
 	_, err := p.pool.Exec(ctx, `
-		INSERT INTO devices (id, last_heartbeat, applied_alarm_revision)
-		VALUES ($1, $2, CASE WHEN $3::bigint = 0 THEN $3 END)
+		INSERT INTO devices (id, last_heartbeat, applied_alarm_revision, warmup_until)
+		VALUES ($1, $2, CASE WHEN $3::bigint = 0 THEN $3 END, CASE WHEN $5::bigint > 0 THEN $2 + $5 END)
 		ON CONFLICT (id) DO UPDATE
 		SET last_heartbeat = EXCLUDED.last_heartbeat,
 		    applied_alarm_revision = CASE WHEN $3 = devices.alarm_revision THEN $3 ELSE devices.applied_alarm_revision END,
 		    alarm_active = CASE WHEN $3 = devices.alarm_revision THEN devices.mode = 'continuous' AND $4 ELSE devices.alarm_active END,
-		    updated_at = now()`, id, time.Now().Unix(), revision, active)
+		    warmup_until = EXCLUDED.warmup_until,
+		    updated_at = now()`, id, time.Now().Unix(), revision, active, warmup)
 	return err
 }
 
