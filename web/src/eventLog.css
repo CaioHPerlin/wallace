@@ -16,7 +16,7 @@
   background: transparent;
   color: var(--muted);
   font:
-    600 15px 'DM Sans',
+    600 16px 'DM Sans',
     sans-serif;
   cursor: pointer;
 }
@@ -34,7 +34,7 @@
 .event-log-note,
 .event-log-empty {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 17px;
 }
 
 .event-log ol {
@@ -56,7 +56,7 @@
   border-radius: 8px;
   color: #b5bfb7;
   font-family: 'DM Mono', monospace;
-  font-size: 15px;
+  font-size: 17px;
 }
 
 .event-log time,
