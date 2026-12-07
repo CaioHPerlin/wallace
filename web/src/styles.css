@@ -987,3 +987,89 @@ h2 {
     animation: none;
   }
 }
+
+@media (max-width: 600px) {
+  .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 0;
+  }
+
+  .topbar-caption {
+    display: none;
+  }
+
+  .language-switch button {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  .device-main {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .device-identity {
+    flex: 1;
+  }
+
+  .device-name,
+  .device-id {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .device-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .device-alarm {
+    flex-wrap: wrap;
+    padding: 0 16px 12px;
+  }
+
+  .device-details {
+    padding: 0 16px 16px;
+  }
+
+  .device-controls {
+    gap: 12px;
+  }
+
+  .device-heartbeat {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .alarm-banner-item {
+    flex-wrap: wrap;
+    font-size: 18px;
+  }
+
+  .settings-dialog {
+    padding: 20px;
+  }
+
+  .settings-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .settings-input input {
+    flex: 1;
+    width: auto;
+  }
+
+  .settings-actions button {
+    flex: 1;
+  }
+
+  .settings-spacer {
+    display: none;
+  }
+}
