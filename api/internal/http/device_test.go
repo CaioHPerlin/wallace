@@ -32,6 +32,7 @@ type fakeStore struct {
 	clearedDevice  string
 	clearErr       error
 	armDelays      []int64
+	disarmCalls    int
 }
 
 func (f *fakeStore) ListDevices(context.Context) ([]database.Device, error) {
@@ -49,6 +50,11 @@ func (f *fakeStore) RenameDevice(_ context.Context, id, name string) (database.D
 func (f *fakeStore) UpdateSensorTiming(_ context.Context, _ string, timing database.SensorTiming) (database.DeviceConfig, error) {
 	f.config.SensorTiming = timing
 	return f.config, f.configErr
+}
+
+func (f *fakeStore) Disarm(context.Context, string) error {
+	f.disarmCalls++
+	return nil
 }
 
 func (f *fakeStore) ArmAfter(_ context.Context, _ string, delayS int64) error {
@@ -286,6 +292,10 @@ func TestAlarmCommandsAndReports(t *testing.T) {
 		t.Fatalf("unexpected arm commands: %v %+v", store.armDelays, notifier.events)
 	}
 	request(nethttp.MethodPost, "/arm", `{}`, 400)
+	request(nethttp.MethodPost, "/disarm", ``, 204)
+	if store.disarmCalls != 1 || notifier.events[len(notifier.events)-1].Type != "device_state" {
+		t.Fatalf("unexpected disarm: %d %+v", store.disarmCalls, notifier.events)
+	}
 	request(nethttp.MethodPost, "/arm", `{"delay_s":301}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true,"alarm_revision":3}`, 200)

@@ -39,9 +39,11 @@ constexpr uint32_t WiFiConnected = 1 << 2;
 constexpr uint32_t ApiReachable = 1 << 3;
 constexpr uint32_t ObstaclePresent = 1 << 4;
 constexpr uint32_t ContinuousMode = 1 << 5;
+// Stored inverted so settings saved before arming existed load as armed.
+constexpr uint32_t Disarmed = 1 << 6;
 constexpr uint32_t SoundShift = 8;
 constexpr uint32_t SoundMask = 0x7 << SoundShift;
-constexpr uint32_t StoredFlags = AllActuatorsEnabled | ContinuousMode | SoundMask;
+constexpr uint32_t StoredFlags = AllActuatorsEnabled | ContinuousMode | Disarmed | SoundMask;
 constexpr uint8_t BuzzerChannel = 0;
 
 struct DeviceSettings {
@@ -186,6 +188,9 @@ void applyDeviceConfig(const String& response) {
   if (config["buzzer_enabled"].as<bool>()) {
     flags |= BuzzerEnabled;
   }
+  if (!(config["armed"] | true)) {
+    flags |= Disarmed;
+  }
   const auto revision = legacy ? 0 : config["alarm_revision"].as<uint32_t>();
 
   SensorFilter filter = hardware::SensorFiltering;
@@ -226,7 +231,8 @@ void applyDeviceConfig(const String& response) {
   settings = next;
   portEXIT_CRITICAL(&deviceStateLock);
   if (previous.flags != flags || previous.revision != revision) {
-    Serial.printf("Config updated: mode %s, revision %lu, LED %s, buzzer %s, sound %s\n",
+    Serial.printf("Config updated: %s, mode %s, revision %lu, LED %s, buzzer %s, sound %s\n",
+                  flags & Disarmed ? "disarmed" : "armed",
                   continuous ? "continuous" : "normal", static_cast<unsigned long>(revision),
                   flags & LedEnabled ? "on" : "off", flags & BuzzerEnabled ? "on" : "off",
                   soundName(sound));
@@ -481,7 +487,7 @@ void loop() {
     Serial.printf("Arming in %lu s\n", static_cast<unsigned long>(control.armDelayS));
   }
   const bool levelHigh = digitalRead(hardware::SensorPin) == HIGH;
-  const bool detected = sensor.update(levelHigh, nowMs);
+  const bool detected = sensor.update(levelHigh, nowMs) && !(flags & Disarmed);
   if (!sensorWarmupLogged && !sensor.warmingUp(nowMs)) {
     sensorWarmupLogged = true;
     Serial.println("Sensor ready");

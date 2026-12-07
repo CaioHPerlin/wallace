@@ -34,6 +34,7 @@ type DeviceConfig struct {
 	Sound         string `json:"sound"`
 	AlarmRevision int64  `json:"alarm_revision"`
 	SensorTiming
+	Armed       bool  `json:"armed"`
 	ArmRevision int64 `json:"arm_revision"`
 	ArmDelayS   int64 `json:"arm_delay_s"`
 }
@@ -46,11 +47,11 @@ type SensorTiming struct {
 }
 
 const configColumns = `led_enabled, buzzer_enabled, mode, sound, alarm_revision,
-	warmup_s, min_active_ms, cooldown_s, arm_revision, arm_delay_s`
+	warmup_s, min_active_ms, cooldown_s, armed, arm_revision, arm_delay_s`
 
 func (c *DeviceConfig) scanFields() []any {
 	return []any{&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.Sound, &c.AlarmRevision,
-		&c.WarmupS, &c.MinActiveMs, &c.CooldownS, &c.ArmRevision, &c.ArmDelayS}
+		&c.WarmupS, &c.MinActiveMs, &c.CooldownS, &c.Armed, &c.ArmRevision, &c.ArmDelayS}
 }
 
 type DeviceStatus struct {
@@ -185,9 +186,23 @@ func (p *Postgres) ArmAfter(ctx context.Context, id string, delayS int64) error 
 		return err
 	}
 	_, err := p.pool.Exec(ctx, `UPDATE devices
-		SET arm_revision = arm_revision + 1, arm_delay_s = $2,
+		SET armed = true, arm_revision = arm_revision + 1, arm_delay_s = $2,
 		    warmup_until = CASE WHEN $2 > 0 THEN $3 + $2 END, updated_at = now()
 		WHERE id = $1`, id, delayS, time.Now().Unix())
+	return err
+}
+
+// Disarm stops reacting to motion. An active alarm is silenced by advancing the
+// alarm revision, which the device applies on its next config poll.
+func (p *Postgres) Disarm(ctx context.Context, id string) error {
+	if err := p.ensureDevice(ctx, id); err != nil {
+		return err
+	}
+	_, err := p.pool.Exec(ctx, `UPDATE devices
+		SET armed = false, warmup_until = NULL,
+		    alarm_revision = alarm_revision + CASE WHEN alarm_active THEN 1 ELSE 0 END,
+		    alarm_active = false, updated_at = now()
+		WHERE id = $1`, id)
 	return err
 }
 

@@ -24,6 +24,7 @@ type DeviceStore interface {
 	UpdateConfig(context.Context, string, database.DeviceConfig) (database.DeviceConfig, error)
 	UpdateSensorTiming(context.Context, string, database.SensorTiming) (database.DeviceConfig, error)
 	ArmAfter(context.Context, string, int64) error
+	Disarm(context.Context, string) error
 	RecordHeartbeat(context.Context, string, *database.AlarmReport) error
 	RearmAlarm(context.Context, string, int64) error
 	GetStatus(context.Context, string) (database.DeviceStatus, error)
@@ -54,6 +55,7 @@ func (h *DeviceHandler) Routes() chi.Router {
 		r.Put("/config", h.updateConfig)
 		r.Put("/sensor", h.updateSensorTiming)
 		r.Post("/arm", h.arm)
+		r.Post("/disarm", h.disarm)
 		r.Post("/heartbeat", h.heartbeat)
 		r.Post("/alarm/rearm", h.rearmAlarm)
 		r.Get("/status", h.status)
@@ -178,6 +180,16 @@ func (h *DeviceHandler) arm(w nethttp.ResponseWriter, r *nethttp.Request) {
 	deviceID := chi.URLParam(r, "deviceID")
 	if err := h.store.ArmAfter(r.Context(), deviceID, *body.DelayS); err != nil {
 		writeError(w, nethttp.StatusInternalServerError, "arm sensor")
+		return
+	}
+	h.notifier.Broadcast(DashboardEvent{Type: "device_state", DeviceID: deviceID})
+	w.WriteHeader(nethttp.StatusNoContent)
+}
+
+func (h *DeviceHandler) disarm(w nethttp.ResponseWriter, r *nethttp.Request) {
+	deviceID := chi.URLParam(r, "deviceID")
+	if err := h.store.Disarm(r.Context(), deviceID); err != nil {
+		writeError(w, nethttp.StatusInternalServerError, "disarm sensor")
 		return
 	}
 	h.notifier.Broadcast(DashboardEvent{Type: "device_state", DeviceID: deviceID})

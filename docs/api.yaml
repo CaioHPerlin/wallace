@@ -320,7 +320,7 @@ paths:
       - $ref: "#/components/parameters/DeviceId"
     post:
       summary: Arm the sensor after a countdown
-      description: Advances `arm_revision`. On its next config poll the device ignores motion for `delay_s` seconds and then arms; 0 arms at once and ends the boot warm-up. A command sent before a reboot does not affect the next boot. `warmup_until` is set to the expected deadline immediately.
+      description: Sets `armed` and advances `arm_revision`. On its next config poll the device ignores motion for `delay_s` seconds and then arms; 0 arms at once and ends the boot warm-up. A command sent before a reboot does not affect the next boot. `warmup_until` is set to the expected deadline immediately.
       tags: [Configuration]
       operationId: armSensor
       security:
@@ -347,6 +347,23 @@ paths:
           $ref: "#/components/responses/InternalError"
         "204":
           description: Arm command queued
+  /api/devices/{device_id}/disarm:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Disarm the sensor
+      description: Sets `armed` to false so the device ignores motion, and silences an active alarm by advancing the alarm revision. Arm again with `POST /api/devices/{device_id}/arm`.
+      tags: [Configuration]
+      operationId: disarmSensor
+      security:
+        - bearerAuth: []
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "204":
+          description: Sensor disarmed
   /api/devices/{device_id}/alarm/rearm:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
@@ -573,11 +590,14 @@ components:
         - $ref: "#/components/schemas/DeviceConfigInput"
         - $ref: "#/components/schemas/SensorTiming"
         - type: object
-          required: [mode, sound, alarm_revision, warmup_s, min_active_ms, cooldown_s, arm_revision, arm_delay_s]
+          required: [mode, sound, alarm_revision, warmup_s, min_active_ms, cooldown_s, armed, arm_revision, arm_delay_s]
           properties:
             alarm_revision:
               type: integer
               minimum: 0
+            armed:
+              type: boolean
+              description: Whether motion triggers alerts. Disarmed devices ignore motion.
             arm_revision:
               type: integer
               minimum: 0
