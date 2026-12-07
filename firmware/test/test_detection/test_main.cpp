@@ -67,6 +67,20 @@ void warmupTracksStateWithoutReporting() {
   TEST_ASSERT_TRUE(sensor.update(true, 1750));
 }
 
+void dashboardTimingAndSkipApplyImmediately() {
+  DetectionInput sensor(true, {60000, 400, 50, 3000});
+  sensor.setFilter({10000, 100, 50, 0});
+  TEST_ASSERT_TRUE(sensor.warmingUp(9999));
+  TEST_ASSERT_FALSE(sensor.warmingUp(10000));
+  sensor.setFilter({60000, 100, 50, 0});
+  TEST_ASSERT_TRUE(sensor.warmingUp(20000));
+  sensor.skipWarmup();
+  TEST_ASSERT_FALSE(sensor.warmingUp(20000));
+  TEST_ASSERT_EQUAL_INT64(0, sensor.warmupRemainingMs(20000));
+  TEST_ASSERT_FALSE(sensor.update(true, 20000));
+  TEST_ASSERT_TRUE(sensor.update(true, 20100));
+}
+
 void warmupRemainingCountsDown() {
   DetectionInput sensor(true, {60000, 400, 50, 3000});
   TEST_ASSERT_EQUAL_INT64(60000, sensor.warmupRemainingMs(0));
@@ -131,6 +145,7 @@ int main() {
   RUN_TEST(prototypeDetectsApproachAndRearmsOnDeparture);
   RUN_TEST(warmupTracksStateWithoutReporting);
   RUN_TEST(warmupRemainingCountsDown);
+  RUN_TEST(dashboardTimingAndSkipApplyImmediately);
   RUN_TEST(minimumActiveTimeRejectsSpikes);
   RUN_TEST(cooldownDropsRepeatedActivations);
   RUN_TEST(synchronizationRecoversEarlierDetectionTime);

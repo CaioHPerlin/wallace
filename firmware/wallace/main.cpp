@@ -56,11 +56,25 @@ struct DeviceSettings {
 struct AlarmStatus {
   bool active;
   uint32_t revision;
+  bool warmingUp;
+  uint32_t warmupSeconds;
 
+  // The countdown is excluded so it does not trigger a heartbeat every second.
   bool operator!=(const AlarmStatus& other) const {
-    return active != other.active || revision != other.revision;
+    return active != other.active || revision != other.revision || warmingUp != other.warmingUp;
   }
 };
+
+// Sensor timing from the dashboard; unset values keep the board defaults.
+struct SensorControl {
+  SensorFilter filter;
+  bool skipWarmup;
+};
+
+bool sameFilter(const SensorFilter& a, const SensorFilter& b) {
+  return a.warmupMs == b.warmupMs && a.minActiveMs == b.minActiveMs &&
+         a.minClearMs == b.minClearMs && a.cooldownMs == b.cooldownMs;
+}
 
 DetectionInput sensor(hardware::SensorActiveHigh, hardware::SensorFiltering);
 bool sensorWarmupLogged = false;
@@ -75,7 +89,8 @@ Preferences preferences;
 bool preferencesReady = false;
 DeviceSettings savedSettings{AllActuatorsEnabled, 0};
 DeviceSettings settings = savedSettings;
-AlarmStatus alarmStatus{false, 0};
+AlarmStatus alarmStatus{false, 0, false, 0};
+SensorControl sensorControl{hardware::SensorFiltering, false};
 portMUX_TYPE deviceStateLock = portMUX_INITIALIZER_UNLOCKED;
 
 DeviceSettings readSettings() {
@@ -178,6 +193,40 @@ void applyDeviceConfig(const String& response) {
     flags |= BuzzerEnabled;
   }
   const auto revision = legacy ? 0 : config["alarm_revision"].as<uint32_t>();
+
+  SensorFilter filter = hardware::SensorFiltering;
+  if (config["warmup_s"].is<uint32_t>()) {
+    filter.warmupMs = config["warmup_s"].as<uint32_t>() * 1000LL;
+  }
+  if (config["min_active_ms"].is<uint32_t>()) {
+    filter.minActiveMs = config["min_active_ms"].as<uint32_t>();
+  }
+  if (config["cooldown_s"].is<uint32_t>()) {
+    filter.cooldownMs = config["cooldown_s"].as<uint32_t>() * 1000LL;
+  }
+  // The first revision seen after boot is the baseline; a later change is a
+  // new skip request, so an old request cannot skip the warm-up of a reboot.
+  static int64_t skipBaseline = -1;
+  bool skipRequested = false;
+  if (config["warmup_skip_revision"].is<uint32_t>()) {
+    const int64_t skipRevision = config["warmup_skip_revision"].as<uint32_t>();
+    if (skipBaseline < 0) {
+      skipBaseline = skipRevision;
+    } else {
+      skipRequested = skipRevision != skipBaseline;
+    }
+  }
+  portENTER_CRITICAL(&deviceStateLock);
+  const SensorControl previousControl = sensorControl;
+  sensorControl = {filter, previousControl.skipWarmup || skipRequested};
+  portEXIT_CRITICAL(&deviceStateLock);
+  if (!sameFilter(previousControl.filter, filter)) {
+    Serial.printf("Sensor timing: warm-up %lld s, minimum active %lld ms, cooldown %lld s\n",
+                  static_cast<long long>(filter.warmupMs / 1000),
+                  static_cast<long long>(filter.minActiveMs),
+                  static_cast<long long>(filter.cooldownMs / 1000));
+  }
+
   const DeviceSettings next{flags, revision};
   const DeviceSettings previous = readSettings();
   portENTER_CRITICAL(&deviceStateLock);
@@ -235,7 +284,7 @@ void networkTask(void*) {
   int64_t nextDetectionAttempt = 0;
   int64_t pendingTimestamp = 0;
   int64_t nextHeartbeatAttempt = 0;
-  AlarmStatus lastReported{false, 0};
+  AlarmStatus lastReported{false, 0, false, 0};
   AlarmReports reports;
 
   for (;;) {
@@ -284,12 +333,11 @@ void networkTask(void*) {
     const AlarmStatus report = readAlarmStatus();
     const int64_t heartbeatNow = monotonicMs();
     if (heartbeatNow >= nextHeartbeatAttempt && (heartbeatNow >= nextHeartbeat || report != lastReported)) {
-      const int64_t warmupMs = sensor.warmupRemainingMs(heartbeatNow);
       char body[112];
       snprintf(body, sizeof(body),
-               "{\"alarm_active\":%s,\"alarm_revision\":%lu,\"warmup_remaining_s\":%lld}",
+               "{\"alarm_active\":%s,\"alarm_revision\":%lu,\"warmup_remaining_s\":%lu}",
                report.active ? "true" : "false", static_cast<unsigned long>(report.revision),
-               static_cast<long long>((warmupMs + 999) / 1000));
+               static_cast<unsigned long>(report.warmupSeconds));
       const int status = apiRequest(heartbeatUrl, body, nullptr, clock);
       recordRequestStatus("Heartbeat", status, status == HTTP_CODE_OK);
       if (status == HTTP_CODE_OK) {
@@ -428,11 +476,23 @@ void loop() {
   const int64_t nowMs = monotonicMs();
   const DeviceSettings config = readSettings();
   const uint32_t flags = config.flags;
+  portENTER_CRITICAL(&deviceStateLock);
+  const SensorControl control = sensorControl;
+  portEXIT_CRITICAL(&deviceStateLock);
+  static SensorFilter appliedFilter = hardware::SensorFiltering;
+  if (!sameFilter(control.filter, appliedFilter)) {
+    sensor.setFilter(control.filter);
+    appliedFilter = control.filter;
+  }
+  if (control.skipWarmup && sensor.warmingUp(nowMs)) {
+    sensor.skipWarmup();
+    Serial.println("Warm-up skipped");
+  }
   const bool levelHigh = digitalRead(hardware::SensorPin) == HIGH;
   const bool detected = sensor.update(levelHigh, nowMs);
   if (!sensorWarmupLogged && !sensor.warmingUp(nowMs)) {
     sensorWarmupLogged = true;
-    if (hardware::SensorFiltering.warmupMs > 0) {
+    if (appliedFilter.warmupMs > 0) {
       Serial.println("Sensor ready");
     }
   }
@@ -455,7 +515,8 @@ void loop() {
     setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, buzzerOn);
   }
   portENTER_CRITICAL(&deviceStateLock);
-  alarmStatus = {alarmState.active(), config.revision};
+  alarmStatus = {alarmState.active(), config.revision, sensor.warmingUp(nowMs),
+                 static_cast<uint32_t>((sensor.warmupRemainingMs(nowMs) + 999) / 1000)};
   portEXIT_CRITICAL(&deviceStateLock);
   updateDisplay(flags | connectionFlags.load() | (sensor.active() ? ObstaclePresent : 0));
   delay(5);
