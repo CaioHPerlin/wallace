@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DashboardEvent, Detection, Device, DeviceConfigUpdate } from './types';
+import type { DashboardEvent, Detection, Device, DeviceConfigUpdate, SensorTiming } from './types';
 import {
   clearDetections,
   dashboardSocketURL,
@@ -9,6 +9,8 @@ import {
   rearmAlarm,
   renameDevice,
   updateConfig,
+  updateSensorTiming,
+  skipWarmup,
 } from './api';
 import { mergeDetections } from './history';
 import { dashboardCopy, initialLanguage, languageStorageKey } from './language';
@@ -179,6 +181,22 @@ export default function App() {
     [refreshHistory],
   );
 
+  const handleUpdateSensorTiming = useCallback(async (id: string, timing: SensorTiming) => {
+    const updated = await updateSensorTiming(id, timing);
+    ++deviceRequest.current;
+    setDevices((prev) =>
+      prev.map((device) => (device.device_id === id ? { ...device, ...updated } : device)),
+    );
+  }, []);
+
+  const handleSkipWarmup = useCallback(async (id: string) => {
+    await skipWarmup(id);
+    ++deviceRequest.current;
+    setDevices((prev) =>
+      prev.map((device) => (device.device_id === id ? { ...device, warmup_until: null } : device)),
+    );
+  }, []);
+
   const handleRearm = useCallback(
     async (id: string, revision: number) => {
       await rearmAlarm(id, revision);
@@ -289,6 +307,8 @@ export default function App() {
                 onUpdateConfig={handleUpdateConfig}
                 onClearHistory={handleClear}
                 onRearm={handleRearm}
+                onUpdateSensorTiming={handleUpdateSensorTiming}
+                onSkipWarmup={handleSkipWarmup}
               />
             ))}
           </div>

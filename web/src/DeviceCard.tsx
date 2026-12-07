@@ -3,7 +3,15 @@ import { dashboardCopy } from './language';
 import type { Language } from './language';
 import { buzzerSounds } from './types';
 import { warmupSecondsLeft } from './warmup';
-import type { BuzzerSound, Detection, DetectionMode, Device, DeviceConfigUpdate } from './types';
+import SensorTimingForm from './SensorTimingForm';
+import type {
+  BuzzerSound,
+  Detection,
+  DetectionMode,
+  Device,
+  DeviceConfigUpdate,
+  SensorTiming,
+} from './types';
 
 interface DeviceCardProps {
   device: Device;
@@ -15,9 +23,11 @@ interface DeviceCardProps {
   onUpdateConfig: (deviceId: string, config: DeviceConfigUpdate) => Promise<void>;
   onClearHistory: (deviceId: string) => Promise<void>;
   onRearm: (deviceId: string, revision: number) => Promise<void>;
+  onUpdateSensorTiming: (deviceId: string, timing: SensorTiming) => Promise<void>;
+  onSkipWarmup: (deviceId: string) => Promise<void>;
 }
 
-type ActionError = 'saveError' | 'renameError' | 'clearError' | 'rearmError';
+type ActionError = 'saveError' | 'renameError' | 'clearError' | 'rearmError' | 'skipError';
 
 export default function DeviceCard({
   device,
@@ -29,12 +39,15 @@ export default function DeviceCard({
   onUpdateConfig,
   onClearHistory,
   onRearm,
+  onUpdateSensorTiming,
+  onSkipWarmup,
 }: DeviceCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(device.name);
   const [savingConfig, setSavingConfig] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [rearming, setRearming] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -91,6 +104,18 @@ export default function DeviceCard({
       setActionError('clearError');
     } finally {
       setClearing(false);
+    }
+  };
+
+  const skip = async () => {
+    setSkipping(true);
+    setActionError(null);
+    try {
+      await onSkipWarmup(device.device_id);
+    } catch {
+      setActionError('skipError');
+    } finally {
+      setSkipping(false);
     }
   };
 
@@ -157,12 +182,6 @@ export default function DeviceCard({
           )}
         </span>
         <div className="device-actions">
-          {warmupLeft > 0 && (
-            <span className="device-state is-warming" role="status">
-              <span className="spinner" aria-hidden="true" />
-              {copy.warmingUp(warmupLeft)}
-            </span>
-          )}
           <span className={`device-state ${device.online ? 'is-online' : 'is-offline'}`}>
             {device.online ? copy.online : copy.offline}
           </span>
@@ -184,6 +203,17 @@ export default function DeviceCard({
         </div>
       </div>
 
+      {warmupLeft > 0 && (
+        <div className="device-alarm is-warmup">
+          <span className="warmup-status" role="status">
+            <span className="spinner" aria-hidden="true" />
+            {copy.warmingUp(warmupLeft)}
+          </span>
+          <button type="button" disabled={skipping} onClick={() => void skip()}>
+            {copy.skipWarmup}
+          </button>
+        </div>
+      )}
       {continuous && device.alarm_active && (
         <div className="device-alarm">
           <span>{copy.alarmActive}</span>
@@ -255,6 +285,13 @@ export default function DeviceCard({
           {continuous && <p className="device-mode-note">{copy.buzzerNote}</p>}
           {!device.alarm_supported && <p className="device-mode-note">{copy.updateNote}</p>}
           {!device.online && <p className="device-mode-note">{copy.reconnectNote}</p>}
+
+          <SensorTimingForm
+            key={`${device.warmup_s}-${device.min_active_ms}-${device.cooldown_s}`}
+            timing={device}
+            copy={copy}
+            onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}
+          />
 
           <div className="detection-list">
             <h3>{copy.recentDetections}</h3>

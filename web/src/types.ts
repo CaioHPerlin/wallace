@@ -22,10 +22,17 @@ export interface DeviceConfigUpdate {
   sound?: BuzzerSound;
 }
 
-export interface DeviceConfig extends DeviceConfigUpdate {
+export interface SensorTiming {
+  warmup_s: number | null;
+  min_active_ms: number | null;
+  cooldown_s: number | null;
+}
+
+export interface DeviceConfig extends DeviceConfigUpdate, SensorTiming {
   mode: DetectionMode;
   sound: BuzzerSound;
   alarm_revision: number;
+  warmup_skip_revision: number;
 }
 
 export interface Detection {

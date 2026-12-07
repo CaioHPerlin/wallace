@@ -1,4 +1,4 @@
-import type { Detection, Device, DeviceConfig, DeviceConfigUpdate } from './types';
+import type { Detection, Device, DeviceConfig, DeviceConfigUpdate, SensorTiming } from './types';
 
 const token = import.meta.env.VITE_API_TOKEN ?? '';
 
@@ -34,6 +34,17 @@ export function updateConfig(deviceId: string, config: DeviceConfigUpdate): Prom
     method: 'PUT',
     body: JSON.stringify(config),
   });
+}
+
+export function updateSensorTiming(deviceId: string, timing: SensorTiming): Promise<DeviceConfig> {
+  return request<DeviceConfig>(`/api/devices/${deviceId}/sensor`, {
+    method: 'PUT',
+    body: JSON.stringify(timing),
+  });
+}
+
+export function skipWarmup(deviceId: string): Promise<void> {
+  return request<void>(`/api/devices/${deviceId}/warmup/skip`, { method: 'POST' });
 }
 
 export function listDetections(deviceId: string, signal?: AbortSignal): Promise<Detection[]> {
