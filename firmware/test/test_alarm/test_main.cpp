@@ -87,14 +87,23 @@ void soundPresetsParseAndRepeat() {
   TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Beep, -1));
   TEST_ASSERT_EQUAL_UINT16(2700, soundFrequency(Sound::Beep, 0));
   TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Beep, 200));
-  TEST_ASSERT_EQUAL_UINT16(1200, soundFrequency(Sound::Siren, 0));
-  TEST_ASSERT_EQUAL_UINT16(2600, soundFrequency(Sound::Siren, 500));
-  TEST_ASSERT_EQUAL_UINT16(1200, soundFrequency(Sound::Siren, 1000));
-  TEST_ASSERT_EQUAL_UINT16(2637, soundFrequency(Sound::Chime, 100));
-  TEST_ASSERT_EQUAL_UINT16(2093, soundFrequency(Sound::Chime, 300));
+  TEST_ASSERT_EQUAL_UINT16(2000, soundFrequency(Sound::Siren, 0));
+  TEST_ASSERT_EQUAL_UINT16(3500, soundFrequency(Sound::Siren, 500));
+  TEST_ASSERT_EQUAL_UINT16(2000, soundFrequency(Sound::Siren, 1000));
+  TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::Chime, 100));
+  TEST_ASSERT_EQUAL_UINT16(2637, soundFrequency(Sound::Chime, 300));
   TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Chime, 900));
-  TEST_ASSERT_EQUAL_UINT16(2600, soundFrequency(Sound::TwoTone, 0));
-  TEST_ASSERT_EQUAL_UINT16(1800, soundFrequency(Sound::TwoTone, 250));
+  TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::TwoTone, 0));
+  TEST_ASSERT_EQUAL_UINT16(2349, soundFrequency(Sound::TwoTone, 250));
+  TEST_ASSERT_EQUAL_UINT16(2700, soundFrequency(Sound::Chirp, 0));
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Chirp, 100));
+  TEST_ASSERT_EQUAL_UINT16(2900, soundFrequency(Sound::AlarmClock, 420));
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::AlarmClock, 700));
+  TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::SpaceCat, 0));
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::SpaceCat, 1999));
+  TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::SpaceCat, 2000));
+  TEST_ASSERT_TRUE(parseSound("space_cat", sound));
+  TEST_ASSERT_EQUAL(Sound::SpaceCat, sound);
 }
 
 int main() {

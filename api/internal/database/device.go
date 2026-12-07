@@ -17,7 +17,7 @@ const (
 )
 
 // Sounds lists the passive buzzer presets the firmware can play.
-var Sounds = []string{SoundBeep, "siren", "chime", "two_tone"}
+var Sounds = []string{SoundBeep, "siren", "chime", "two_tone", "chirp", "alarm_clock", "space_cat"}
 
 var ErrAlarmNotRearmable = errors.New("alarm is not rearmable at this revision")
 
