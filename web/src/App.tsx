@@ -13,6 +13,8 @@ import {
 import { mergeDetections } from './history';
 import { dashboardCopy, initialLanguage, languageStorageKey } from './language';
 import DeviceCard from './DeviceCard';
+import EventLog from './EventLog';
+import { appendLog, deviceChanges, type LogEntry } from './eventLog';
 
 export default function App() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -20,6 +22,9 @@ export default function App() {
   const [detections, setDetections] = useState<Record<string, Detection[]>>({});
   const [apiUnavailable, setApiUnavailable] = useState(false);
   const [language, setLanguage] = useState(initialLanguage);
+  const [tab, setTab] = useState<'devices' | 'log'>('devices');
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const lastPoll = useRef<Device[]>([]);
   const copy = dashboardCopy[language];
   const deviceRequest = useRef(0);
   const selectedDevice = useRef<string | null>(null);
@@ -32,6 +37,9 @@ export default function App() {
     try {
       const next = await listDevices();
       if (request !== deviceRequest.current) return;
+      const changes = deviceChanges(lastPoll.current, next, Date.now());
+      lastPoll.current = next;
+      setLog((prev) => appendLog(prev, changes));
       setDevices(next);
       setApiUnavailable(false);
     } catch {
@@ -96,12 +104,26 @@ export default function App() {
           historyRequests.current.get(id)?.controller.abort();
           historyRequests.current.delete(id);
           setDetections((prev) => ({ ...prev, [id]: [] }));
+          const entry = {
+            id: makeId(),
+            ts: Date.now(),
+            device_id: id,
+            kind: 'history_cleared' as const,
+          };
+          setLog((prev) => appendLog(prev, [entry]));
         } else if (event.type === 'detection') {
           const detection = {
             id: event.id ?? makeId(),
             ts: event.ts,
             kind: event.kind ?? 'detection',
           };
+          const entry = {
+            id: detection.id,
+            ts: detection.ts * 1000,
+            device_id: id,
+            kind: detection.kind,
+          };
+          setLog((prev) => appendLog(prev, [entry]));
           const pending = historyRequests.current.get(id);
           if (pending) pending.latest = mergeDetections([detection], pending.latest);
           setDetections((prev) => ({
@@ -218,7 +240,28 @@ export default function App() {
 
         {apiUnavailable && <p className="error-banner">{copy.apiUnavailable}</p>}
 
-        {devices.length === 0 ? (
+        <div className="section-tabs" role="tablist" aria-label={copy.tabs}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'devices'}
+            onClick={() => setTab('devices')}
+          >
+            {copy.devices}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'log'}
+            onClick={() => setTab('log')}
+          >
+            {copy.eventLog}
+          </button>
+        </div>
+
+        {tab === 'log' ? (
+          <EventLog entries={log} devices={devices} copy={copy} language={language} />
+        ) : devices.length === 0 ? (
           <div className="setup-card">
             <div className="setup-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none">

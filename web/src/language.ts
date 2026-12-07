@@ -1,3 +1,5 @@
+import type { LogKind } from './eventLog';
+
 export type Language = 'pt-BR' | 'en-US';
 
 export const languageStorageKey = 'wallace.language';
@@ -45,6 +47,20 @@ const english = {
   renameError: 'Unable to rename the device.',
   clearError: 'Unable to clear the detection history.',
   rearmError: 'Unable to rearm the alarm.',
+  tabs: 'Dashboard sections',
+  eventLog: 'Event log',
+  eventLogNote: 'Events this dashboard has seen since it opened, newest first.',
+  noEvents: 'No events yet. Heartbeats arrive every 20 seconds.',
+  logKinds: {
+    heartbeat: 'Heartbeat',
+    online: 'Came online',
+    offline: 'Went offline',
+    detection: 'Detection',
+    alarm_active: 'Alarm active',
+    history_cleared: 'History cleared',
+    config: 'Settings changed',
+    renamed: 'Renamed',
+  } as Record<LogKind, string>,
 };
 
 export type DashboardCopy = typeof english;
@@ -94,6 +110,21 @@ export const dashboardCopy: Record<Language, DashboardCopy> = {
     renameError: 'Não foi possível renomear o dispositivo.',
     clearError: 'Não foi possível limpar o histórico de detecções.',
     rearmError: 'Não foi possível rearmar o alarme.',
+    tabs: 'Seções do dashboard',
+    eventLog: 'Log de eventos',
+    eventLogNote:
+      'Eventos recebidos desde que o dashboard foi aberto, do mais recente ao mais antigo.',
+    noEvents: 'Nenhum evento ainda. O sinal do dispositivo chega a cada 20 segundos.',
+    logKinds: {
+      heartbeat: 'Sinal recebido',
+      online: 'Ficou online',
+      offline: 'Ficou offline',
+      detection: 'Detecção',
+      alarm_active: 'Alarme ativo',
+      history_cleared: 'Histórico limpo',
+      config: 'Configuração alterada',
+      renamed: 'Renomeado',
+    },
   },
 };
 
