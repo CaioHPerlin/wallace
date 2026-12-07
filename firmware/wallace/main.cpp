@@ -64,7 +64,9 @@ struct AlarmStatus {
 // Sensor timing from the dashboard; unset values keep the board defaults.
 struct SensorControl {
   SensorFilter filter;
-  bool skipWarmup;
+  // Each dashboard arm command bumps the sequence; the loop applies the delay once.
+  uint32_t armSequence;
+  uint32_t armDelayS;
 };
 
 bool sameFilter(const SensorFilter& a, const SensorFilter& b) {
@@ -86,7 +88,7 @@ bool preferencesReady = false;
 DeviceSettings savedSettings{AllActuatorsEnabled, 0};
 DeviceSettings settings = savedSettings;
 AlarmStatus alarmStatus{false, 0, false, 0};
-SensorControl sensorControl{hardware::SensorFiltering, false};
+SensorControl sensorControl{hardware::SensorFiltering, 0, 0};
 portMUX_TYPE deviceStateLock = portMUX_INITIALIZER_UNLOCKED;
 
 DeviceSettings readSettings() {
@@ -197,20 +199,19 @@ void applyDeviceConfig(const String& response) {
     filter.cooldownMs = config["cooldown_s"].as<uint32_t>() * 1000LL;
   }
   // The first revision seen after boot is the baseline; a later change is a
-  // new skip request, so an old request cannot skip the warm-up of a reboot.
-  static int64_t skipBaseline = -1;
-  bool skipRequested = false;
-  if (config["warmup_skip_revision"].is<uint32_t>()) {
-    const int64_t skipRevision = config["warmup_skip_revision"].as<uint32_t>();
-    if (skipBaseline < 0) {
-      skipBaseline = skipRevision;
-    } else {
-      skipRequested = skipRevision != skipBaseline;
-    }
+  // new arm command, so an old command cannot cut the warm-up of a reboot.
+  static int64_t armBaseline = -1;
+  bool armRequested = false;
+  if (config["arm_revision"].is<uint32_t>()) {
+    const int64_t armRevision = config["arm_revision"].as<uint32_t>();
+    armRequested = armBaseline >= 0 && armRevision != armBaseline;
+    armBaseline = armRevision;
   }
+  const uint32_t armDelayS = config["arm_delay_s"] | 0;
   portENTER_CRITICAL(&deviceStateLock);
   const SensorControl previousControl = sensorControl;
-  sensorControl = {filter, previousControl.skipWarmup || skipRequested};
+  sensorControl = {filter, previousControl.armSequence + (armRequested ? 1 : 0),
+                   armRequested ? armDelayS : previousControl.armDelayS};
   portEXIT_CRITICAL(&deviceStateLock);
   if (!sameFilter(previousControl.filter, filter)) {
     Serial.printf("Sensor timing: warm-up %lld s, minimum active %lld ms, cooldown %lld s\n",
@@ -472,17 +473,18 @@ void loop() {
     sensor.setFilter(control.filter);
     appliedFilter = control.filter;
   }
-  if (control.skipWarmup && sensor.warmingUp(nowMs)) {
-    sensor.skipWarmup();
-    Serial.println("Warm-up skipped");
+  static uint32_t appliedArmSequence = 0;
+  if (control.armSequence != appliedArmSequence) {
+    appliedArmSequence = control.armSequence;
+    sensor.armAfter(nowMs, control.armDelayS * 1000LL);
+    sensorWarmupLogged = false;
+    Serial.printf("Arming in %lu s\n", static_cast<unsigned long>(control.armDelayS));
   }
   const bool levelHigh = digitalRead(hardware::SensorPin) == HIGH;
   const bool detected = sensor.update(levelHigh, nowMs);
   if (!sensorWarmupLogged && !sensor.warmingUp(nowMs)) {
     sensorWarmupLogged = true;
-    if (appliedFilter.warmupMs > 0) {
-      Serial.println("Sensor ready");
-    }
+    Serial.println("Sensor ready");
   }
   if (alarmState.update(nowMs, flags & ContinuousMode, config.revision,
                    !levelHigh, detected)) {

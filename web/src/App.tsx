@@ -10,7 +10,7 @@ import {
   renameDevice,
   updateConfig,
   updateSensorTiming,
-  skipWarmup,
+  armSensor,
 } from './api';
 import { mergeDetections } from './history';
 import { dashboardCopy, initialLanguage, languageStorageKey } from './language';
@@ -189,11 +189,14 @@ export default function App() {
     );
   }, []);
 
-  const handleSkipWarmup = useCallback(async (id: string) => {
-    await skipWarmup(id);
+  const handleArm = useCallback(async (id: string, delaySeconds: number) => {
+    await armSensor(id, delaySeconds);
     ++deviceRequest.current;
+    const warmupUntil = delaySeconds > 0 ? Math.floor(Date.now() / 1000) + delaySeconds : null;
     setDevices((prev) =>
-      prev.map((device) => (device.device_id === id ? { ...device, warmup_until: null } : device)),
+      prev.map((device) =>
+        device.device_id === id ? { ...device, warmup_until: warmupUntil } : device,
+      ),
     );
   }, []);
 
@@ -308,7 +311,7 @@ export default function App() {
                 onClearHistory={handleClear}
                 onRearm={handleRearm}
                 onUpdateSensorTiming={handleUpdateSensorTiming}
-                onSkipWarmup={handleSkipWarmup}
+                onArm={handleArm}
               />
             ))}
           </div>

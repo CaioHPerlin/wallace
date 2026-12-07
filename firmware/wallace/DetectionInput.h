@@ -46,16 +46,22 @@ class DetectionInput {
   bool active() const { return stableActive_; }
   // The warm-up is measured from boot, so a new filter keeps the elapsed time.
   void setFilter(const SensorFilter& filter) { filter_ = filter; }
-  void skipWarmup() { warmupSkipped_ = true; }
-  bool warmingUp(int64_t nowMs) const { return !warmupSkipped_ && nowMs < filter_.warmupMs; }
+  // Replaces the boot warm-up with a new countdown from `nowMs`; 0 arms at once.
+  void armAfter(int64_t nowMs, int64_t delayMs) {
+    bootWarmupDone_ = true;
+    armAtMs_ = nowMs + delayMs;
+  }
+  bool warmingUp(int64_t nowMs) const { return warmupRemainingMs(nowMs) > 0; }
   int64_t warmupRemainingMs(int64_t nowMs) const {
-    return warmingUp(nowMs) ? filter_.warmupMs - nowMs : 0;
+    const int64_t until = bootWarmupDone_ ? armAtMs_ : filter_.warmupMs;
+    return until > nowMs ? until - nowMs : 0;
   }
 
  private:
   const bool activeHigh_;
   SensorFilter filter_;
-  bool warmupSkipped_ = false;
+  bool bootWarmupDone_ = false;
+  int64_t armAtMs_ = 0;
   bool rawActive_ = false;
   bool stableActive_ = false;
   int64_t changedAtMs_ = 0;

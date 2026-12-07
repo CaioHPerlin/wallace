@@ -31,7 +31,7 @@ type fakeStore struct {
 	rearmRevision  int64
 	clearedDevice  string
 	clearErr       error
-	skipCalls      int
+	armDelays      []int64
 }
 
 func (f *fakeStore) ListDevices(context.Context) ([]database.Device, error) {
@@ -51,8 +51,8 @@ func (f *fakeStore) UpdateSensorTiming(_ context.Context, _ string, timing datab
 	return f.config, f.configErr
 }
 
-func (f *fakeStore) SkipWarmup(context.Context, string) error {
-	f.skipCalls++
+func (f *fakeStore) ArmAfter(_ context.Context, _ string, delayS int64) error {
+	f.armDelays = append(f.armDelays, delayS)
 	return nil
 }
 
@@ -279,10 +279,14 @@ func TestAlarmCommandsAndReports(t *testing.T) {
 	request(nethttp.MethodPut, "/sensor", `{"warmup_s":301}`, 400)
 	request(nethttp.MethodPut, "/sensor", `{"min_active_ms":10}`, 400)
 	request(nethttp.MethodPut, "/sensor", `{"cooldown_s":-1}`, 400)
-	request(nethttp.MethodPost, "/warmup/skip", ``, 204)
-	if store.skipCalls != 1 || notifier.events[len(notifier.events)-1].Type != "device_state" {
-		t.Fatalf("unexpected skip: %d %+v", store.skipCalls, notifier.events)
+	request(nethttp.MethodPost, "/arm", `{"delay_s":15}`, 204)
+	request(nethttp.MethodPost, "/arm", `{"delay_s":0}`, 204)
+	if len(store.armDelays) != 2 || store.armDelays[0] != 15 || store.armDelays[1] != 0 ||
+		notifier.events[len(notifier.events)-1].Type != "device_state" {
+		t.Fatalf("unexpected arm commands: %v %+v", store.armDelays, notifier.events)
 	}
+	request(nethttp.MethodPost, "/arm", `{}`, 400)
+	request(nethttp.MethodPost, "/arm", `{"delay_s":301}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true,"alarm_revision":3}`, 200)
 	if store.alarmReport == nil || !store.alarmReport.Active || store.alarmReport.Revision != 3 {

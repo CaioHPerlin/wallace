@@ -43,8 +43,11 @@ export function updateSensorTiming(deviceId: string, timing: SensorTiming): Prom
   });
 }
 
-export function skipWarmup(deviceId: string): Promise<void> {
-  return request<void>(`/api/devices/${deviceId}/warmup/skip`, { method: 'POST' });
+export function armSensor(deviceId: string, delaySeconds: number): Promise<void> {
+  return request<void>(`/api/devices/${deviceId}/arm`, {
+    method: 'POST',
+    body: JSON.stringify({ delay_s: delaySeconds }),
+  });
 }
 
 export function listDetections(deviceId: string, signal?: AbortSignal): Promise<Detection[]> {

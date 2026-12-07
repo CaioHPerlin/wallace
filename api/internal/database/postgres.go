@@ -41,7 +41,9 @@ var schemaStatements = []string{
 		ADD COLUMN IF NOT EXISTS warmup_s integer,
 		ADD COLUMN IF NOT EXISTS min_active_ms integer,
 		ADD COLUMN IF NOT EXISTS cooldown_s integer,
-		ADD COLUMN IF NOT EXISTS warmup_skip_revision bigint NOT NULL DEFAULT 0`,
+		ADD COLUMN IF NOT EXISTS arm_revision bigint NOT NULL DEFAULT 0,
+		ADD COLUMN IF NOT EXISTS arm_delay_s integer NOT NULL DEFAULT 0,
+		DROP COLUMN IF EXISTS warmup_skip_revision`,
 }
 
 type Postgres struct {

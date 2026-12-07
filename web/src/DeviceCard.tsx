@@ -24,10 +24,13 @@ interface DeviceCardProps {
   onClearHistory: (deviceId: string) => Promise<void>;
   onRearm: (deviceId: string, revision: number) => Promise<void>;
   onUpdateSensorTiming: (deviceId: string, timing: SensorTiming) => Promise<void>;
-  onSkipWarmup: (deviceId: string) => Promise<void>;
+  onArm: (deviceId: string, delaySeconds: number) => Promise<void>;
 }
 
-type ActionError = 'saveError' | 'renameError' | 'clearError' | 'rearmError' | 'skipError';
+type ActionError = 'saveError' | 'renameError' | 'clearError' | 'rearmError' | 'armError';
+
+// Long enough to walk out of the room after pressing the button.
+const armDelaySeconds = 15;
 
 export default function DeviceCard({
   device,
@@ -40,14 +43,14 @@ export default function DeviceCard({
   onClearHistory,
   onRearm,
   onUpdateSensorTiming,
-  onSkipWarmup,
+  onArm,
 }: DeviceCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(device.name);
   const [savingConfig, setSavingConfig] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [rearming, setRearming] = useState(false);
-  const [skipping, setSkipping] = useState(false);
+  const [arming, setArming] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -56,8 +59,13 @@ export default function DeviceCard({
   const warmupLeft = warmupSecondsLeft(warmupUntil, now);
   useEffect(() => {
     if (warmupUntil === null) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
   }, [warmupUntil]);
 
   const copy = dashboardCopy[language];
@@ -108,15 +116,15 @@ export default function DeviceCard({
     }
   };
 
-  const skip = async () => {
-    setSkipping(true);
+  const arm = async (delaySeconds: number) => {
+    setArming(true);
     setActionError(null);
     try {
-      await onSkipWarmup(device.device_id);
+      await onArm(device.device_id, delaySeconds);
     } catch {
-      setActionError('skipError');
+      setActionError('armError');
     } finally {
-      setSkipping(false);
+      setArming(false);
     }
   };
 
@@ -228,15 +236,26 @@ export default function DeviceCard({
           onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}
         />
       )}
-      {warmupLeft > 0 && (
+      {device.online && (
         <div className="device-alarm is-warmup">
-          <span className="warmup-status" role="status">
-            <span className="spinner" aria-hidden="true" />
-            {copy.warmingUp(warmupLeft)}
-          </span>
-          <button type="button" disabled={skipping} onClick={() => void skip()}>
-            {copy.skipWarmup}
-          </button>
+          {warmupLeft > 0 ? (
+            <>
+              <span className="warmup-status" role="status">
+                <span className="spinner" aria-hidden="true" />
+                {copy.warmingUp(warmupLeft)}
+              </span>
+              <button type="button" disabled={arming} onClick={() => void arm(0)}>
+                {copy.armNow}
+              </button>
+            </>
+          ) : (
+            <>
+              <span>{copy.armed}</span>
+              <button type="button" disabled={arming} onClick={() => void arm(armDelaySeconds)}>
+                {copy.armIn(armDelaySeconds)}
+              </button>
+            </>
+          )}
         </div>
       )}
       {continuous && device.alarm_active && (

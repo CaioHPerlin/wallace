@@ -74,11 +74,24 @@ void dashboardTimingAndSkipApplyImmediately() {
   TEST_ASSERT_FALSE(sensor.warmingUp(10000));
   sensor.setFilter({60000, 100, 50, 0});
   TEST_ASSERT_TRUE(sensor.warmingUp(20000));
-  sensor.skipWarmup();
+  sensor.armAfter(20000, 0);
   TEST_ASSERT_FALSE(sensor.warmingUp(20000));
   TEST_ASSERT_EQUAL_INT64(0, sensor.warmupRemainingMs(20000));
   TEST_ASSERT_FALSE(sensor.update(true, 20000));
   TEST_ASSERT_TRUE(sensor.update(true, 20100));
+}
+
+void armAfterDelayIgnoresMotionUntilTheCountdownEnds() {
+  DetectionInput sensor(true, {0, 100, 50, 0});
+  sensor.armAfter(1000, 15000);
+  TEST_ASSERT_EQUAL_INT64(15000, sensor.warmupRemainingMs(1000));
+  TEST_ASSERT_FALSE(sensor.update(true, 2000));
+  TEST_ASSERT_FALSE(sensor.update(true, 2100));
+  TEST_ASSERT_FALSE(sensor.update(false, 15000));
+  TEST_ASSERT_FALSE(sensor.update(false, 15050));
+  TEST_ASSERT_FALSE(sensor.warmingUp(16000));
+  TEST_ASSERT_FALSE(sensor.update(true, 16000));
+  TEST_ASSERT_TRUE(sensor.update(true, 16100));
 }
 
 void warmupRemainingCountsDown() {
@@ -146,6 +159,7 @@ int main() {
   RUN_TEST(warmupTracksStateWithoutReporting);
   RUN_TEST(warmupRemainingCountsDown);
   RUN_TEST(dashboardTimingAndSkipApplyImmediately);
+  RUN_TEST(armAfterDelayIgnoresMotionUntilTheCountdownEnds);
   RUN_TEST(minimumActiveTimeRejectsSpikes);
   RUN_TEST(cooldownDropsRepeatedActivations);
   RUN_TEST(synchronizationRecoversEarlierDetectionTime);

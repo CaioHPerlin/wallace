@@ -34,7 +34,8 @@ type DeviceConfig struct {
 	Sound         string `json:"sound"`
 	AlarmRevision int64  `json:"alarm_revision"`
 	SensorTiming
-	WarmupSkipRevision int64 `json:"warmup_skip_revision"`
+	ArmRevision int64 `json:"arm_revision"`
+	ArmDelayS   int64 `json:"arm_delay_s"`
 }
 
 // SensorTiming overrides the board's detection filter; nil keeps the board default.
@@ -45,11 +46,11 @@ type SensorTiming struct {
 }
 
 const configColumns = `led_enabled, buzzer_enabled, mode, sound, alarm_revision,
-	warmup_s, min_active_ms, cooldown_s, warmup_skip_revision`
+	warmup_s, min_active_ms, cooldown_s, arm_revision, arm_delay_s`
 
 func (c *DeviceConfig) scanFields() []any {
 	return []any{&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.Sound, &c.AlarmRevision,
-		&c.WarmupS, &c.MinActiveMs, &c.CooldownS, &c.WarmupSkipRevision}
+		&c.WarmupS, &c.MinActiveMs, &c.CooldownS, &c.ArmRevision, &c.ArmDelayS}
 }
 
 type DeviceStatus struct {
@@ -177,15 +178,16 @@ func (p *Postgres) UpdateSensorTiming(ctx context.Context, id string, timing Sen
 	return c, nil
 }
 
-// SkipWarmup queues a skip for the device's next config poll and clears the
-// reported deadline so dashboards stop the countdown right away.
-func (p *Postgres) SkipWarmup(ctx context.Context, id string) error {
+// ArmAfter queues an arm command for the device's next config poll and sets the
+// expected deadline so dashboards start the countdown right away.
+func (p *Postgres) ArmAfter(ctx context.Context, id string, delayS int64) error {
 	if err := p.ensureDevice(ctx, id); err != nil {
 		return err
 	}
 	_, err := p.pool.Exec(ctx, `UPDATE devices
-		SET warmup_skip_revision = warmup_skip_revision + 1, warmup_until = NULL, updated_at = now()
-		WHERE id = $1`, id)
+		SET arm_revision = arm_revision + 1, arm_delay_s = $2,
+		    warmup_until = CASE WHEN $2 > 0 THEN $3 + $2 END, updated_at = now()
+		WHERE id = $1`, id, delayS, time.Now().Unix())
 	return err
 }
 

@@ -37,5 +37,6 @@ test('counts the sensor warm-up down from the reported deadline', async () => {
   assert.equal(warmupSecondsLeft(160, 100_000), 60);
   assert.equal(warmupSecondsLeft(160, 159_200), 1);
   assert.equal(warmupSecondsLeft(160, 161_000), 0);
-  assert.equal(dashboardCopy['pt-BR'].warmingUp(42), 'Aquecendo 42s');
+  assert.equal(dashboardCopy['pt-BR'].warmingUp(42), 'Armando em 42s');
+  assert.equal(dashboardCopy['pt-BR'].armIn(15), 'Armar em 15 s');
 });

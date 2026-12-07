@@ -24,7 +24,7 @@ The PIR's `OUT` pin stays at 3.3 V, so it connects directly to GPIO 27. Set its 
 
 The firmware filters PIR false triggers. Detections are ignored for the first 60 seconds after boot while the sensor settles, and the serial monitor prints `Sensor ready` when it ends. The output must stay `HIGH` for 400 ms before it counts, which rejects short spikes such as those caused by Wi-Fi transmissions. After a detection, another one is accepted only after the output returns to `LOW` and at least 3 seconds have passed.
 
-These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`. The dashboard's sensor settings override them without reflashing, restore them, and skip the current warm-up. The device reports the remaining warm-up in each heartbeat so the dashboard can show a countdown.
+These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`. The dashboard's sensor settings override them without reflashing and can restore them. The dashboard can also arm the sensor after a countdown, for example 15 s to leave the room, or at once to end the boot warm-up. The device reports the remaining countdown in each heartbeat so the dashboard can show it.
 
 ### Sound presets
 

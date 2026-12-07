@@ -23,7 +23,7 @@ type DeviceStore interface {
 	GetConfig(context.Context, string) (database.DeviceConfig, error)
 	UpdateConfig(context.Context, string, database.DeviceConfig) (database.DeviceConfig, error)
 	UpdateSensorTiming(context.Context, string, database.SensorTiming) (database.DeviceConfig, error)
-	SkipWarmup(context.Context, string) error
+	ArmAfter(context.Context, string, int64) error
 	RecordHeartbeat(context.Context, string, *database.AlarmReport) error
 	RearmAlarm(context.Context, string, int64) error
 	GetStatus(context.Context, string) (database.DeviceStatus, error)
@@ -53,7 +53,7 @@ func (h *DeviceHandler) Routes() chi.Router {
 		r.Get("/config", h.getConfig)
 		r.Put("/config", h.updateConfig)
 		r.Put("/sensor", h.updateSensorTiming)
-		r.Post("/warmup/skip", h.skipWarmup)
+		r.Post("/arm", h.arm)
 		r.Post("/heartbeat", h.heartbeat)
 		r.Post("/alarm/rearm", h.rearmAlarm)
 		r.Get("/status", h.status)
@@ -166,10 +166,18 @@ func inRange(value *int64, low, high int64) bool {
 	return value == nil || (*value >= low && *value <= high)
 }
 
-func (h *DeviceHandler) skipWarmup(w nethttp.ResponseWriter, r *nethttp.Request) {
+func (h *DeviceHandler) arm(w nethttp.ResponseWriter, r *nethttp.Request) {
+	var body struct {
+		DelayS *int64 `json:"delay_s"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.DelayS == nil ||
+		!inRange(body.DelayS, 0, maxWarmupS) {
+		writeError(w, nethttp.StatusBadRequest, "delay_s must be between 0 and 300")
+		return
+	}
 	deviceID := chi.URLParam(r, "deviceID")
-	if err := h.store.SkipWarmup(r.Context(), deviceID); err != nil {
-		writeError(w, nethttp.StatusInternalServerError, "skip warm-up")
+	if err := h.store.ArmAfter(r.Context(), deviceID, *body.DelayS); err != nil {
+		writeError(w, nethttp.StatusInternalServerError, "arm sensor")
 		return
 	}
 	h.notifier.Broadcast(DashboardEvent{Type: "device_state", DeviceID: deviceID})

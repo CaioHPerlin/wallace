@@ -315,23 +315,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeviceConfig"
-  /api/devices/{device_id}/warmup/skip:
+  /api/devices/{device_id}/arm:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
     post:
-      summary: Skip the current sensor warm-up
-      description: Advances `warmup_skip_revision`. The device ends its warm-up when the revision changes after boot, so a request sent before a reboot does not skip the next warm-up.
+      summary: Arm the sensor after a countdown
+      description: Advances `arm_revision`. On its next config poll the device ignores motion for `delay_s` seconds and then arms; 0 arms at once and ends the boot warm-up. A command sent before a reboot does not affect the next boot. `warmup_until` is set to the expected deadline immediately.
       tags: [Configuration]
-      operationId: skipSensorWarmup
+      operationId: armSensor
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delay_s]
+              properties:
+                delay_s:
+                  type: integer
+                  minimum: 0
+                  maximum: 300
+                  example: 15
       responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
         "204":
-          description: Skip queued
+          description: Arm command queued
   /api/devices/{device_id}/alarm/rearm:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
@@ -558,15 +573,19 @@ components:
         - $ref: "#/components/schemas/DeviceConfigInput"
         - $ref: "#/components/schemas/SensorTiming"
         - type: object
-          required: [mode, sound, alarm_revision, warmup_s, min_active_ms, cooldown_s, warmup_skip_revision]
+          required: [mode, sound, alarm_revision, warmup_s, min_active_ms, cooldown_s, arm_revision, arm_delay_s]
           properties:
             alarm_revision:
               type: integer
               minimum: 0
-            warmup_skip_revision:
+            arm_revision:
               type: integer
               minimum: 0
-              description: Advances on each warm-up skip request.
+              description: Advances on each arm command.
+            arm_delay_s:
+              type: integer
+              minimum: 0
+              description: Countdown of the latest arm command, in seconds.
     AlarmReport:
       type: object
       required: [alarm_active, alarm_revision]
