@@ -20,15 +20,6 @@ if docker info >/dev/null 2>&1; then ok "Docker daemon"; else fail "Docker daemo
 
 echo "Configuration"
 if [ -f .env ]; then ok ".env"; else warn ".env is missing; Compose uses the defaults (API_TOKEN=dev-token)"; fi
-secrets=firmware/wallace/secrets.h
-lan_ip=$(scripts/lan-ip.sh 2>/dev/null)
-if [ ! -f "$secrets" ]; then
-  fail "$secrets is missing; run make wifi"
-elif [ -n "$lan_ip" ] && ! grep -q "http://$lan_ip:8080" "$secrets"; then
-  warn "$secrets points to $(sed -n 's/.*ApiBaseUrl\[\] = "\(.*\)";/\1/p' "$secrets"), but this computer is at $lan_ip; run make wifi"
-else
-  ok "$secrets"
-fi
 
 echo "ESP32 serial port"
 if [ -n "${PORT:-}" ]; then

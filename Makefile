@@ -11,13 +11,13 @@ MONITOR_PORT := $(if $(PORT),--port $(PORT))
 export API_URL API_TOKEN PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help update up down logs ps ip wifi fw-build flash monitor fw-test esp \
+.PHONY: help update up down logs ps ip fw-build flash monitor fw-test esp \
 	test lint devices doctor demo
 
 help: ## Show this list
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo
-	@echo "Variables: PORT=$(or $(PORT),auto) API_HOST=<LAN IP> SSID=... PASSWORD=..."
+	@echo "Variables: PORT=$(or $(PORT),auto)"
 
 update: ## Fetch all branches and fast-forward the current one
 	git fetch --all --prune
@@ -46,9 +46,6 @@ ps: ## Show the stack containers
 
 ip: ## Show this computer's LAN IP address
 	@scripts/lan-ip.sh
-
-wifi: ## Write firmware/wallace/secrets.h (prompts for SSID and password)
-	@scripts/wifi-secrets.sh
 
 fw-build: ## Build the firmware
 	$(PIO) run -d firmware -e esp32dev
@@ -85,4 +82,4 @@ devices: ## List the devices registered in the API
 doctor: ## Check tools, configuration, serial port, and API
 	@scripts/doctor.sh
 
-demo: up wifi esp ## Start the stack, configure Wi-Fi, and flash the ESP32
+demo: up esp ## Start the stack and flash the ESP32

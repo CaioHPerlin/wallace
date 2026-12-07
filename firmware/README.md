@@ -28,20 +28,13 @@ These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`.
 
 ### Sound presets
 
-Choose the buzzer sound on the dashboard: `classic` (an alarm-bell trill), `beep`, `siren`, `alarm_clock`, or `space_cat`, an original 8-bit loop. The patterns stay between 2 and 3.5 kHz, near the buzzer's resonance, where it is loudest. Each pattern repeats every one or two seconds and plays for one second in Normal mode and until disarmed in Continuous detection.
+Choose the buzzer sound on the dashboard: `classic` (an alarm-bell trill), `beep`, `siren`, `alarm_clock`, or `space_cat`, an original 8-bit loop. The patterns stay between 2 and 3.5 kHz, near the buzzer's resonance, where it is loudest. Each pattern repeats every one or two seconds and plays for three seconds in Test mode and until disarmed in Normal mode (`continuous` in the API).
 
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
 ## Configure, build, and flash
 
-Start the stack and create the local settings file from the repository root:
-
-```sh
-docker compose up --build -d
-cp firmware/wallace/secrets.example.h firmware/wallace/secrets.h
-```
-
-Edit `firmware/wallace/secrets.h` with the ESP32's 2.4 GHz Wi-Fi credentials, `http://<computer-LAN-IP>:8080`, and the same `API_TOKEN` as the API. The Compose default is `dev-token`. Use the LAN address of the computer running Compose because `localhost` on the ESP32 points to the board. The local settings file is ignored by Git. A build without it runs the local alarm and leaves networking disabled.
+Start the stack from the repository root with `make up` (or `docker compose up --build -d`) and note the address on its `API (ESP32)` line; `make ip` prints it again. The board gets its Wi-Fi network and that address from the setup portal below, not from the build, so one firmware image works on any network.
 
 ### Arduino IDE
 
@@ -55,9 +48,9 @@ Edit `firmware/wallace/secrets.h` with the ESP32's 2.4 GHz Wi-Fi credentials, `h
 
 ### Setup portal
 
-The board can move to another network without USB. Hold **BOOT** for 3 seconds and the board opens an access point named `WallAce-Setup-XXXX` while the LED blinks slowly. Join it from a phone; the setup page opens automatically, or browse to `http://192.168.4.1`. Enter the 2.4 GHz network, its password, the computer's address as `make up` prints it (`http://` and `:8080` are added when omitted), and the API token, then save. The board restarts and connects.
+Hold **BOOT** for 3 seconds and the board opens an access point named `WallAce-Setup-XXXX` while the LED blinks slowly. Join it from a phone; the setup page opens automatically, or browse to `http://192.168.4.1`. Enter the 2.4 GHz network, its password, the computer's address as `make up` prints it (`http://` and `:8080` are added when omitted), and the API token, then save. The board restarts and connects.
 
-Portal settings override `secrets.h` until the board is flashed with different `secrets.h` values. Without a save, the portal closes after five minutes and the board retries the saved network. The portal opens on its own only when the board has no Wi-Fi settings at all; otherwise the board keeps retrying the saved network.
+The portal is the only source of these settings. They stay in flash across reboots and reflashing; a board with nothing saved opens the portal on its own at power-on. The page shows the current network and address. Without a save, the portal closes after five minutes and the board retries the saved network; otherwise it keeps retrying and never opens the portal unless BOOT is held. USB flashing remains the recovery path if a board misbehaves.
 
 ### PlatformIO
 
@@ -69,13 +62,13 @@ pio run -d firmware -t upload
 pio device monitor -b 115200
 ```
 
-From the repository root, `make wifi` writes `secrets.h` and `make esp` builds, uploads, and opens the monitor in one step. Use `pio device list` to find the serial port if necessary. Specify it with `--upload-port` for upload or `--port` for the monitor.
+From the repository root, `make esp` builds, uploads, and opens the monitor in one step. Use `pio device list` to find the serial port if necessary. Specify it with `--upload-port` for upload or `--port` for the monitor.
 
 The serial monitor reports the station MAC, Wi-Fi connection, detections, and request failures. The optional OLED shows sensor, connection, and actuator settings.
 
 ## Device behavior
 
-A stable change to the active sensor level for at least 50 ms creates one detection. The sensor must return to the inactive level for at least 50 ms before it can detect another obstacle. Each detection starts a one-second alert for the enabled actuators. The firmware keeps sampling during the alert. A new detection restarts the timer. Both actuators are enabled by default. The last valid remote settings are saved to flash when they change and restored at startup.
+A stable change to the active sensor level for at least 50 ms creates one detection. The sensor must return to the inactive level for at least 50 ms before it can detect another obstacle. In Test mode each detection starts a three-second alert for the enabled actuators, and the dashboard highlights the device card for the same time. The firmware keeps sampling during the alert. A new detection restarts the timer. Both actuators are enabled by default. The last valid remote settings are saved to flash when they change and restored at startup.
 
 Continuous detection mode arms silently. After the first new detection, the buzzer plays the chosen sound and the LED stays lit, each if enabled. The ESP32 sends an `alarm_active` update every five seconds while connected. Reconnects resume the interval without replaying missed updates. The alarm continues until the device is disarmed or switched to Normal. A disarmed device ignores motion; arming again, at once or after a countdown, restores detection.
 
@@ -90,7 +83,7 @@ Local detection and alerts continue during network outages. The device keeps 32 
 Run the native tests with `make fw-test`.
 
 1. Open the dashboard at `http://localhost:5173`. Confirm the ESP32 appears online with the MAC shown on serial.
-2. Move a hand close to the sensor and hold it there for more than one second. Confirm one dashboard event, one history entry, and a one-second alert from the LED and buzzer. Move away, then approach again to confirm a second detection.
+2. Move a hand close to the sensor and hold it there for more than one second. Confirm one dashboard event, one history entry, and a three-second alert from the LED and buzzer that matches the dashboard highlight. Move away, then approach again to confirm a second detection.
 3. Toggle LED and buzzer independently, wait for the next poll, and repeat the detection. Check that events continue with both actuators disabled.
 4. Interrupt Wi-Fi, trigger a detection, and reconnect. Confirm the configured local alerts still work and the queued event reaches the dashboard with its original detection time. Restart while offline to verify the actuator settings are restored.
 5. Repeat with the OLED disconnected at startup. Verify that the sensor, actuators, and dashboard still work.

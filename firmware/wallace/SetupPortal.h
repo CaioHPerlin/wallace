@@ -4,9 +4,8 @@
 
 #include <atomic>
 
-// Wi-Fi and API settings. Values saved through the setup portal override the
-// compiled defaults from secrets.h, so the board can move between networks
-// without reflashing.
+// Wi-Fi and API settings. The setup portal is their only source: they live in
+// flash, so the board can move between networks without reflashing.
 struct NetworkSettings {
   String ssid;
   String password;

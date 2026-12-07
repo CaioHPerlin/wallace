@@ -21,9 +21,9 @@ Keep API behavior and its contract aligned. Update `docs/api.yaml` when endpoint
 The root `Makefile` wraps the common workflows; `make` lists every target.
 
 - `make up` builds and starts the stack in the background, waits for `/api/health/ready`, and prints the dashboard and ESP32 API URLs. `make down`, `make logs`, and `make ps` control it.
-- `make wifi` writes the ignored `firmware/wallace/secrets.h` from the Wi-Fi SSID and password, this computer's LAN IP (`make ip`, override with `API_HOST=`), and `API_TOKEN` from `.env`. Rerun it after changing networks.
+- The ESP32's Wi-Fi network and API address come only from its setup portal (hold BOOT for 3 s; it opens on its own when nothing is saved). `make ip` prints the address to enter there.
 - `make esp` builds, uploads, and monitors the firmware. `make fw-build`, `make flash`, and `make monitor` run each step. There is one firmware build for the current hardware; select the serial port with `PORT=`.
-- `make demo` runs `up`, `wifi`, and `esp` in order.
+- `make demo` runs `up` and `esp` in order.
 - `make test` runs the Go, firmware native, and dashboard tests and builds the dashboard; `make lint` runs `gofmt`, `go vet`, ESLint, and the Prettier check.
 - `make devices` lists the devices the API knows; `make doctor` checks tools, configuration, the serial port, and the API.
 

@@ -5,23 +5,14 @@
 #include <WebServer.h>
 #include <WiFi.h>
 
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#include "secrets.example.h"
-#endif
-
 std::atomic<bool> setupPortalActive{false};
 
 namespace {
 constexpr char Namespace[] = "network";
 constexpr uint32_t PortalTimeoutMs = 5 * 60 * 1000;
 
-// Identifies the compiled defaults. Portal settings are kept only while these
-// stay the same, so reflashing after `make wifi` still takes effect.
-String compiledDefaults() {
-  return String(WifiSsid) + "|" + WifiPassword + "|" + ApiBaseUrl + "|" + ApiToken;
-}
+// Matches the API_TOKEN default in compose.yml.
+constexpr char DefaultApiToken[] = "dev-token";
 
 String htmlEscape(const String& value) {
   String escaped;
@@ -56,14 +47,14 @@ String page(const String& body) {
 }  // namespace
 
 NetworkSettings loadNetworkSettings() {
-  NetworkSettings settings{WifiSsid, WifiPassword, ApiBaseUrl, ApiToken};
+  NetworkSettings settings{"", "", "", DefaultApiToken};
   Preferences preferences;
   if (preferences.begin(Namespace, true)) {
-    if (preferences.isKey("ssid") && preferences.getString("built") == compiledDefaults()) {
+    if (preferences.isKey("ssid")) {
       settings.ssid = preferences.getString("ssid");
       settings.password = preferences.getString("pass");
-      settings.apiUrl = preferences.getString("api", settings.apiUrl);
-      settings.token = preferences.getString("token", settings.token);
+      settings.apiUrl = preferences.getString("api");
+      settings.token = preferences.getString("token", DefaultApiToken);
     }
     preferences.end();
   }
@@ -113,33 +104,38 @@ void runSetupPortal(const NetworkSettings& current) {
     String apiHost = current.apiUrl;
     apiHost.replace("http://", "");
     server.send(200, "text/html",
-                page("<h1>WallAce</h1><p>Configure o Wi-Fi e o computador com o painel.</p>"
+                page("<h1>WallAce</h1><p>Connect WallAce to Wi-Fi and to the computer running the dashboard.</p>" +
+                     (current.ssid.isEmpty()
+                          ? String("<p><small>No settings saved yet.</small></p>")
+                          : "<p><small>Current: network <b>" + htmlEscape(current.ssid) +
+                                "</b>, server <b>" + htmlEscape(current.apiUrl) +
+                                "</b></small></p>") +
                      "<form method='post' action='/save'>"
-                     "<label>Rede Wi-Fi (2,4 GHz)</label>"
+                     "<label>Wi-Fi network (2.4 GHz)</label>"
                      "<input name='ssid' list='networks' required value=\"" +
                      htmlEscape(current.ssid) + "\"><datalist id='networks'>" + options +
                      "</datalist>"
-                     "<label>Senha</label><input name='pass' type='password' "
-                     "placeholder='vazio mantém a senha atual'>"
-                     "<label>Endereço do computador</label><input name='api' required value=\"" +
+                     "<label>Password</label><input name='pass' type='password' "
+                     "placeholder='leave empty to keep the current password'>"
+                     "<label>Computer address</label><input name='api' required value=\"" +
                      htmlEscape(apiHost) +
-                     "\"><small>O IP que o <code>make up</code> mostra, por exemplo "
-                     "192.168.43.10</small>"
-                     "<label>Token da API</label><input name='token' value=\"" +
+                     "\"><small>The IP on the \"API (ESP32)\" line of <code>make up</code> "
+                     "(or <code>make ip</code>), for example 192.168.43.10</small>"
+                     "<label>API token</label><input name='token' value=\"" +
                      htmlEscape(current.token) +
-                     "\"><button type='submit'>Salvar e reiniciar</button></form>"));
+                     "\"><button type='submit'>Save and restart</button></form>"));
   });
 
   server.on("/save", HTTP_POST, [&]() {
     const String ssid = server.arg("ssid");
     const String api = normalizeApiUrl(server.arg("api"));
     if (ssid.isEmpty() || api.isEmpty()) {
-      server.send(400, "text/html", page("<h1>Preencha a rede e o endereço.</h1>"));
+      server.send(400, "text/html", page("<h1>Enter the network and the computer address.</h1>"));
       return;
     }
     Preferences preferences;
     if (!preferences.begin(Namespace, false)) {
-      server.send(500, "text/html", page("<h1>Não foi possível salvar.</h1>"));
+      server.send(500, "text/html", page("<h1>Could not save the settings.</h1>"));
       return;
     }
     preferences.putString("ssid", ssid);
@@ -150,10 +146,9 @@ void runSetupPortal(const NetworkSettings& current) {
     }
     preferences.putString("api", api);
     preferences.putString("token", server.arg("token"));
-    preferences.putString("built", compiledDefaults());
     preferences.end();
     server.send(200, "text/html",
-                page("<h1>Salvo!</h1><p>O WallAce vai reiniciar e conectar em " +
+                page("<h1>Saved</h1><p>WallAce is restarting and will connect to " +
                      htmlEscape(ssid) + ".</p>"));
     Serial.printf("Setup portal saved: %s, %s\n", ssid.c_str(), api.c_str());
     delay(1500);

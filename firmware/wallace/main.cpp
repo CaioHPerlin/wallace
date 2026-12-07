@@ -473,7 +473,7 @@ void setup() {
   pinMode(SetupButtonPin, INPUT_PULLUP);
   network = loadNetworkSettings();
   if (network.ssid.isEmpty() || !network.apiUrl.startsWith("http://")) {
-    Serial.println("No Wi-Fi settings; opening the setup portal");
+    Serial.println("No Wi-Fi settings saved; opening the setup portal");
     portalRequested = true;
   }
   detections = xQueueCreate(DetectionQueueCapacity, sizeof(int64_t));
