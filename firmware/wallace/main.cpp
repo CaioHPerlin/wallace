@@ -343,11 +343,16 @@ void networkTask(void*) {
     const AlarmStatus report = readAlarmStatus();
     const int64_t heartbeatNow = monotonicMs();
     if (heartbeatNow >= nextHeartbeatAttempt && (heartbeatNow >= nextHeartbeat || report != lastReported)) {
-      char body[112];
+      constexpr SensorFilter defaults = hardware::SensorFiltering;
+      char body[224];
       snprintf(body, sizeof(body),
-               "{\"alarm_active\":%s,\"alarm_revision\":%lu,\"warmup_remaining_s\":%lu}",
+               "{\"alarm_active\":%s,\"alarm_revision\":%lu,\"warmup_remaining_s\":%lu,"
+               "\"sensor_defaults\":{\"warmup_s\":%lld,\"min_active_ms\":%lld,\"cooldown_s\":%lld}}",
                report.active ? "true" : "false", static_cast<unsigned long>(report.revision),
-               static_cast<unsigned long>(report.warmupSeconds));
+               static_cast<unsigned long>(report.warmupSeconds),
+               static_cast<long long>(defaults.warmupMs / 1000),
+               static_cast<long long>(defaults.minActiveMs),
+               static_cast<long long>(defaults.cooldownMs / 1000));
       const int status = apiRequest(heartbeatUrl, body, nullptr, clock);
       recordRequestStatus("Heartbeat", status, status == HTTP_CODE_OK);
       if (status == HTTP_CODE_OK) {

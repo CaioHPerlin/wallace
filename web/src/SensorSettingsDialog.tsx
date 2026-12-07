@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { DashboardCopy } from './language';
 import { draftFromTiming, timingFromDraft } from './sensorTiming';
 import type { TimingDraft } from './sensorTiming';
-import type { SensorTiming } from './types';
+import type { SensorDefaults, SensorTiming } from './types';
 
 interface SensorSettingsDialogProps {
   open: boolean;
   timing: SensorTiming;
+  defaults: SensorDefaults | null;
   copy: DashboardCopy;
   onClose: () => void;
   onSave: (timing: SensorTiming) => Promise<void>;
@@ -17,12 +18,13 @@ const emptyTiming: SensorTiming = { warmup_s: null, min_active_ms: null, cooldow
 export default function SensorSettingsDialog({
   open,
   timing,
+  defaults,
   copy,
   onClose,
   onSave,
 }: SensorSettingsDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [draft, setDraft] = useState<TimingDraft>(() => draftFromTiming(timing));
+  const [draft, setDraft] = useState<TimingDraft>(() => draftFromTiming(timing, defaults));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +64,7 @@ export default function SensorSettingsDialog({
         method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
-          void save(timingFromDraft(draft));
+          void save(timingFromDraft(draft, defaults));
         }}
       >
         <h3>{copy.sensorTiming}</h3>
@@ -71,6 +73,14 @@ export default function SensorSettingsDialog({
             <span className="settings-label">
               {label}
               <small>{hint}</small>
+              {defaults && (
+                <small>
+                  {copy.boardDefaultValue(defaults[key], unit)}
+                  {timing[key] !== null && timing[key] !== defaults[key]
+                    ? ` · ${copy.customized}`
+                    : ''}
+                </small>
+              )}
             </span>
             <span className="settings-input">
               <input
@@ -98,7 +108,7 @@ export default function SensorSettingsDialog({
             className="settings-secondary"
             disabled={saving}
             onClick={() => {
-              setDraft(draftFromTiming(emptyTiming));
+              setDraft(draftFromTiming(emptyTiming, defaults));
               void save(emptyTiming);
             }}
           >

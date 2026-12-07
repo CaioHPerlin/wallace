@@ -302,8 +302,10 @@ func TestAlarmCommandsAndReports(t *testing.T) {
 	if store.alarmReport == nil || !store.alarmReport.Active || store.alarmReport.Revision != 3 {
 		t.Fatalf("unexpected report: %+v", store.alarmReport)
 	}
-	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":false,"alarm_revision":3,"warmup_remaining_s":57}`, 200)
-	if store.alarmReport.WarmupRemaining != 57 {
+	request(nethttp.MethodPost, "/heartbeat",
+		`{"alarm_active":false,"alarm_revision":3,"warmup_remaining_s":57,"sensor_defaults":{"warmup_s":60,"min_active_ms":400,"cooldown_s":3}}`, 200)
+	if store.alarmReport.WarmupRemaining != 57 || store.alarmReport.Defaults == nil ||
+		*store.alarmReport.Defaults != (database.SensorDefaults{WarmupS: 60, MinActiveMs: 400, CooldownS: 3}) {
 		t.Fatalf("unexpected warm-up report: %+v", store.alarmReport)
 	}
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":false,"alarm_revision":3,"warmup_remaining_s":-1}`, 400)

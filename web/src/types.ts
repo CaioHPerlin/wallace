@@ -13,6 +13,7 @@ export interface Device extends DeviceConfig {
   alarm_active: boolean;
   rearm_pending: boolean;
   warmup_until: number | null;
+  sensor_defaults: SensorDefaults | null;
 }
 
 export interface DeviceConfigUpdate {
@@ -20,6 +21,12 @@ export interface DeviceConfigUpdate {
   buzzer_enabled: boolean;
   mode?: DetectionMode;
   sound?: BuzzerSound;
+}
+
+export interface SensorDefaults {
+  warmup_s: number;
+  min_active_ms: number;
+  cooldown_s: number;
 }
 
 export interface SensorTiming {

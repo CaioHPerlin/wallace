@@ -234,6 +234,7 @@ export default function DeviceCard({
         <SensorSettingsDialog
           open
           timing={device}
+          defaults={device.sensor_defaults ?? null}
           copy={copy}
           onClose={() => setSettingsOpen(false)}
           onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}

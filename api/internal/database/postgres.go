@@ -45,6 +45,7 @@ var schemaStatements = []string{
 		ADD COLUMN IF NOT EXISTS arm_delay_s integer NOT NULL DEFAULT 0,
 		ADD COLUMN IF NOT EXISTS armed boolean NOT NULL DEFAULT true,
 		DROP COLUMN IF EXISTS warmup_skip_revision`,
+	`ALTER TABLE devices ADD COLUMN IF NOT EXISTS sensor_defaults jsonb`,
 }
 
 type Postgres struct {

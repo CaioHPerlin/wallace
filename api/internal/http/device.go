@@ -198,9 +198,10 @@ func (h *DeviceHandler) disarm(w nethttp.ResponseWriter, r *nethttp.Request) {
 
 func (h *DeviceHandler) heartbeat(w nethttp.ResponseWriter, r *nethttp.Request) {
 	var body struct {
-		Active   *bool  `json:"alarm_active"`
-		Revision *int64 `json:"alarm_revision"`
-		Warmup   int64  `json:"warmup_remaining_s"`
+		Active   *bool                    `json:"alarm_active"`
+		Revision *int64                   `json:"alarm_revision"`
+		Warmup   int64                    `json:"warmup_remaining_s"`
+		Defaults *database.SensorDefaults `json:"sensor_defaults"`
 	}
 	var alarm *database.AlarmReport
 	if err := json.NewDecoder(r.Body).Decode(&body); !errors.Is(err, io.EOF) {
@@ -208,7 +209,8 @@ func (h *DeviceHandler) heartbeat(w nethttp.ResponseWriter, r *nethttp.Request) 
 			writeError(w, nethttp.StatusBadRequest, "invalid alarm report")
 			return
 		}
-		alarm = &database.AlarmReport{Active: *body.Active, Revision: *body.Revision, WarmupRemaining: body.Warmup}
+		alarm = &database.AlarmReport{Active: *body.Active, Revision: *body.Revision,
+			WarmupRemaining: body.Warmup, Defaults: body.Defaults}
 	}
 	deviceID := chi.URLParam(r, "deviceID")
 	if err := h.store.RecordHeartbeat(r.Context(), deviceID, alarm); err != nil {

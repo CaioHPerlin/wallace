@@ -62,6 +62,8 @@ type DeviceStatus struct {
 	AlarmActive    bool   `json:"alarm_active"`
 	RearmPending   bool   `json:"rearm_pending"`
 	WarmupUntil    *int64 `json:"warmup_until"`
+	// SensorDefaults is the timing compiled into the device, from its heartbeats.
+	SensorDefaults *SensorDefaults `json:"sensor_defaults"`
 }
 
 type AlarmReport struct {
@@ -69,6 +71,13 @@ type AlarmReport struct {
 	Revision int64
 	// WarmupRemaining is how many seconds the sensor still ignores detections after boot.
 	WarmupRemaining int64
+	Defaults        *SensorDefaults
+}
+
+type SensorDefaults struct {
+	WarmupS     int64 `json:"warmup_s"`
+	MinActiveMs int64 `json:"min_active_ms"`
+	CooldownS   int64 `json:"cooldown_s"`
 }
 
 type Detection struct {
@@ -79,11 +88,13 @@ type Detection struct {
 
 const statusColumns = configColumns + `, last_heartbeat,
 	applied_alarm_revision IS NOT NULL, alarm_active,
-	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false), warmup_until`
+	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false), warmup_until,
+	sensor_defaults`
 
 func (s *DeviceStatus) scanFields() []any {
 	return append(s.DeviceConfig.scanFields(),
-		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending, &s.WarmupUntil)
+		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending, &s.WarmupUntil,
+		&s.SensorDefaults)
 }
 
 func (p *Postgres) ListDevices(ctx context.Context) ([]Device, error) {
@@ -210,20 +221,23 @@ func (p *Postgres) RecordHeartbeat(ctx context.Context, id string, alarm *AlarmR
 	var revision *int64
 	var active bool
 	var warmup int64
+	var defaults *SensorDefaults
 	if alarm != nil {
 		revision = &alarm.Revision
 		active = alarm.Active
 		warmup = alarm.WarmupRemaining
+		defaults = alarm.Defaults
 	}
 	_, err := p.pool.Exec(ctx, `
-		INSERT INTO devices (id, last_heartbeat, applied_alarm_revision, warmup_until)
-		VALUES ($1, $2, CASE WHEN $3::bigint = 0 THEN $3 END, CASE WHEN $5::bigint > 0 THEN $2 + $5 END)
+		INSERT INTO devices (id, last_heartbeat, applied_alarm_revision, warmup_until, sensor_defaults)
+		VALUES ($1, $2, CASE WHEN $3::bigint = 0 THEN $3 END, CASE WHEN $5::bigint > 0 THEN $2 + $5 END, $6::jsonb)
 		ON CONFLICT (id) DO UPDATE
 		SET last_heartbeat = EXCLUDED.last_heartbeat,
 		    applied_alarm_revision = CASE WHEN $3 = devices.alarm_revision THEN $3 ELSE devices.applied_alarm_revision END,
 		    alarm_active = CASE WHEN $3 = devices.alarm_revision THEN devices.mode = 'continuous' AND $4 ELSE devices.alarm_active END,
 		    warmup_until = EXCLUDED.warmup_until,
-		    updated_at = now()`, id, time.Now().Unix(), revision, active, warmup)
+		    sensor_defaults = COALESCE(EXCLUDED.sensor_defaults, devices.sensor_defaults),
+		    updated_at = now()`, id, time.Now().Unix(), revision, active, warmup, defaults)
 	return err
 }
 

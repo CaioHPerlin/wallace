@@ -620,6 +620,22 @@ components:
           minimum: 0
           description: Seconds the sensor still ignores detections after boot. Omit or send 0 when ready.
           example: 57
+        sensor_defaults:
+          $ref: "#/components/schemas/SensorDefaults"
+    SensorDefaults:
+      type: object
+      description: Detection timing compiled into the firmware, used when the dashboard sets no override.
+      required: [warmup_s, min_active_ms, cooldown_s]
+      properties:
+        warmup_s:
+          type: integer
+          example: 60
+        min_active_ms:
+          type: integer
+          example: 400
+        cooldown_s:
+          type: integer
+          example: 3
     DeviceStatus:
       allOf:
         - $ref: "#/components/schemas/DeviceConfig"
@@ -634,6 +650,11 @@ components:
             warmup_until:
               type: [integer, "null"]
               description: Unix time in seconds when the sensor finishes warming up, from the latest heartbeat. Null when it reported no warm-up.
+            sensor_defaults:
+              oneOf:
+                - $ref: "#/components/schemas/SensorDefaults"
+                - type: "null"
+              description: Timing defaults the device last reported; null before firmware that reports them.
             alarm_supported:
               type: boolean
               description: The device has reported its supported alarm state.
