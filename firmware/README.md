@@ -53,6 +53,12 @@ Edit `firmware/wallace/secrets.h` with the ESP32's 2.4 GHz Wi-Fi credentials, `h
 
 `wallace.ino` contains no code. `setup()` and `loop()` live in `main.cpp`, which the IDE compiles as plain C++.
 
+### Setup portal
+
+The board can move to another network without USB. Hold **BOOT** for 3 seconds, or wait 60 seconds after power-on without a Wi-Fi connection, and the board opens an access point named `WallAce-Setup-XXXX` while the LED blinks slowly. Join it from a phone; the setup page opens automatically, or browse to `http://192.168.4.1`. Enter the 2.4 GHz network, its password, the computer's address as `make up` prints it (`http://` and `:8080` are added when omitted), and the API token, then save. The board restarts and connects.
+
+Portal settings override `secrets.h` until the board is flashed with different `secrets.h` values. Without a save, the portal closes after five minutes and the board retries the saved network.
+
 ### PlatformIO
 
 Install [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html). Connect the board over USB and run from the repository root:
