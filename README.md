@@ -23,7 +23,7 @@ O WallAce utilizará um dev kit ESP32 conectado à rede Wi-Fi. Na camada de perc
 
 ## ESP32 Prototype
 
-Caio Ricarte Loyer and Murilo Toledo maintain the firmware and prototype. The bench build uses a digital infrared obstacle sensor, an active buzzer, an LED, and an optional SSD1306 OLED. The [firmware guide](firmware/README.md) has the pin assignments, PlatformIO commands, Wi-Fi and API settings, and bench tests.
+Caio Ricarte Loyer and Murilo Toledo maintain the firmware and prototype. The bench build uses an HC-SR501 PIR sensor, a passive buzzer, an LED, and an optional SSD1306 OLED. The [firmware guide](firmware/README.md) has the pin assignments, PlatformIO commands, Wi-Fi and API settings, and bench tests.
 
 The firmware uses the device routes in the [OpenAPI contract](docs/api.yaml). See the [API integration guide](docs/api.md) for local routing.
 

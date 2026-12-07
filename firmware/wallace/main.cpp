@@ -32,10 +32,6 @@ constexpr int64_t EarliestUnixSeconds = 1577836800;
 constexpr uint16_t HttpTimeoutMs = 1500;
 constexpr unsigned DetectionQueueCapacity = 32;
 
-constexpr uint8_t BuzzerMode = !hardware::BuzzerActiveHigh && hardware::BuzzerOpenDrain
-                                   ? OUTPUT_OPEN_DRAIN
-                                   : OUTPUT;
-
 constexpr uint32_t LedEnabled = 1 << 0;
 constexpr uint32_t BuzzerEnabled = 1 << 1;
 constexpr uint32_t AllActuatorsEnabled = LedEnabled | BuzzerEnabled;
@@ -76,7 +72,7 @@ bool sameFilter(const SensorFilter& a, const SensorFilter& b) {
          a.minClearMs == b.minClearMs && a.cooldownMs == b.cooldownMs;
 }
 
-DetectionInput sensor(hardware::SensorActiveHigh, hardware::SensorFiltering);
+DetectionInput sensor(true, hardware::SensorFiltering);
 bool sensorWarmupLogged = false;
 Adafruit_SSD1306 display(hardware::OledWidth, hardware::OledHeight, &Wire, -1);
 bool displayReady = false;
@@ -105,10 +101,6 @@ AlarmStatus readAlarmStatus() {
   const AlarmStatus value = alarmStatus;
   portEXIT_CRITICAL(&deviceStateLock);
   return value;
-}
-
-void setActuator(uint8_t pin, bool activeHigh, bool on) {
-  digitalWrite(pin, on == activeHigh ? HIGH : LOW);
 }
 
 Sound soundOf(uint32_t flags) {
@@ -427,18 +419,14 @@ void updateDisplay(uint32_t state) {
 }  // namespace
 
 void setup() {
-  // Load the idle levels before enabling either output.
-  setActuator(hardware::LedPin, hardware::LedActiveHigh, false);
+  // Load the idle level before enabling the LED output.
+  digitalWrite(hardware::LedPin, LOW);
   pinMode(hardware::LedPin, OUTPUT);
-  if (hardware::BuzzerPassive) {
-    ledcSetup(BuzzerChannel, 2000, 8);
-    ledcAttachPin(hardware::BuzzerPin, BuzzerChannel);
-    playTone(0);
-  } else {
-    setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, false);
-    pinMode(hardware::BuzzerPin, BuzzerMode);
-  }
-  pinMode(hardware::SensorPin, hardware::SensorActiveHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
+  // A passive buzzer has no oscillator, so it plays a PWM tone.
+  ledcSetup(BuzzerChannel, 2000, 8);
+  ledcAttachPin(hardware::BuzzerPin, BuzzerChannel);
+  playTone(0);
+  pinMode(hardware::SensorPin, INPUT_PULLDOWN);
   Serial.begin(115200);
   if (hardware::SensorFiltering.warmupMs > 0) {
     Serial.printf("Sensor warming up for %lld s\n",
@@ -497,7 +485,7 @@ void loop() {
     }
   }
   if (alarmState.update(nowMs, flags & ContinuousMode, config.revision,
-                   levelHigh != hardware::SensorActiveHigh, detected)) {
+                   !levelHigh, detected)) {
     Serial.println("Detection");
     if (detections != nullptr && xQueueSend(detections, &nowMs, 0) != pdTRUE) {
       Serial.println("Detection discarded: queue full");
@@ -506,14 +494,9 @@ void loop() {
 
   const bool normalAlert = alarmState.normalAlert(nowMs);
   const bool ledOn = (normalAlert || alarmState.active()) && (flags & LedEnabled);
-  const bool buzzerOn = alarmState.buzzerPulse(nowMs) || (normalAlert && (flags & BuzzerEnabled));
-  setActuator(hardware::LedPin, hardware::LedActiveHigh, ledOn);
-  if (hardware::BuzzerPassive) {
-    const bool sounding = alarmState.active() || (normalAlert && (flags & BuzzerEnabled));
-    playTone(sounding ? soundFrequency(soundOf(flags), alarmState.alertElapsed(nowMs)) : 0);
-  } else {
-    setActuator(hardware::BuzzerPin, hardware::BuzzerActiveHigh, buzzerOn);
-  }
+  digitalWrite(hardware::LedPin, ledOn ? HIGH : LOW);
+  const bool sounding = alarmState.active() || (normalAlert && (flags & BuzzerEnabled));
+  playTone(sounding ? soundFrequency(soundOf(flags), alarmState.alertElapsed(nowMs)) : 0);
   portENTER_CRITICAL(&deviceStateLock);
   alarmStatus = {alarmState.active(), config.revision, sensor.warmingUp(nowMs),
                  static_cast<uint32_t>((sensor.warmupRemainingMs(nowMs) + 999) / 1000)};

@@ -41,8 +41,8 @@ void activeHighCanBeConfigured() {
   TEST_ASSERT_TRUE(sensor.update(true, 70));
 }
 
-void prototypeDetectsApproachAndRearmsOnDeparture() {
-  DetectionInput sensor(hardware::SensorActiveHigh);
+void activeLowSensorDetectsAndRearms() {
+  DetectionInput sensor(false);
   TEST_ASSERT_FALSE(sensor.update(true, 0));
   TEST_ASSERT_FALSE(sensor.update(true, 500));
   TEST_ASSERT_FALSE(sensor.update(false, 1000));
@@ -142,7 +142,7 @@ int main() {
   RUN_TEST(activeLowRequiresStableSignal);
   RUN_TEST(heldObstacleReportsOnceAndStableClearRearms);
   RUN_TEST(activeHighCanBeConfigured);
-  RUN_TEST(prototypeDetectsApproachAndRearmsOnDeparture);
+  RUN_TEST(activeLowSensorDetectsAndRearms);
   RUN_TEST(warmupTracksStateWithoutReporting);
   RUN_TEST(warmupRemainingCountsDown);
   RUN_TEST(dashboardTimingAndSkipApplyImmediately);

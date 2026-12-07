@@ -1,6 +1,5 @@
 # Shortcuts for the WallAce stack, firmware, and checks. Run `make help` for the list.
 
-ENV ?= esp32dev-pir-passive
 PORT ?=
 API_URL ?= http://localhost:8080
 API_TOKEN ?= $(or $(shell sed -n 's/^API_TOKEN=//p' .env 2>/dev/null),dev-token)
@@ -18,7 +17,7 @@ export API_URL API_TOKEN PORT
 help: ## Show this list
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo
-	@echo "Variables: ENV=$(ENV) PORT=$(or $(PORT),auto) API_HOST=<LAN IP> SSID=... PASSWORD=..."
+	@echo "Variables: PORT=$(or $(PORT),auto) API_HOST=<LAN IP> SSID=... PASSWORD=..."
 
 update: ## Fetch all branches and fast-forward the current one
 	git fetch --all --prune
@@ -51,14 +50,14 @@ ip: ## Show this computer's LAN IP address
 wifi: ## Write firmware/wallace/secrets.h (prompts for SSID and password)
 	@scripts/wifi-secrets.sh
 
-fw-build: ## Build the firmware for ENV
-	$(PIO) run -d firmware -e $(ENV)
+fw-build: ## Build the firmware
+	$(PIO) run -d firmware -e esp32dev
 
-flash: ## Build and upload the firmware for ENV
-	$(PIO) run -d firmware -e $(ENV) -t upload $(UPLOAD_PORT)
+flash: ## Build and upload the firmware
+	$(PIO) run -d firmware -e esp32dev -t upload $(UPLOAD_PORT)
 
 monitor: ## Open the serial monitor (Ctrl+C to quit)
-	$(PIO) device monitor -d firmware -e $(ENV) $(MONITOR_PORT)
+	$(PIO) device monitor -d firmware -e esp32dev $(MONITOR_PORT)
 
 fw-test: ## Run the firmware unit tests on this computer
 	$(PIO) test -d firmware -e native

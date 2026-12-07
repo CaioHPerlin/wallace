@@ -1,42 +1,34 @@
 # WallAce ESP32 Firmware
 
-The prototype uses a classic ESP32 DevKit, a digital infrared obstacle sensor, an LED, an active buzzer, and an optional SSD1306 OLED. The sensor reports objects within its adjustable range. The firmware uses the Arduino framework. `wallace/` is an Arduino IDE sketch folder, and PlatformIO builds the same folder.
+WallAce has one hardware build: a classic ESP32 DevKit, an HC-SR501 PIR motion sensor, a red LED, a passive buzzer, and an optional SSD1306 OLED. The firmware uses the Arduino framework. `wallace/` is an Arduino IDE sketch folder, and PlatformIO builds the same folder with its single `esp32dev` environment.
 
 ## Wiring
 
 | Component | Terminal | ESP32 connection |
 | --- | --- | --- |
-| IR obstacle sensor | VCC | 3V3 |
-| IR obstacle sensor | GND | GND |
-| IR obstacle sensor | OUT | GPIO 27 |
-| Active buzzer | + | GPIO 25 for direct drive, subject to the buzzer rating |
-| Active buzzer | − | GND for direct drive |
-| Red LED | Anode | GPIO 26 through a 220 Ω resistor |
+| PIR HC-SR501 | VCC | 5V (`VIN`) |
+| PIR HC-SR501 | GND | GND |
+| PIR HC-SR501 | OUT | GPIO 27 |
+| Red LED | Anode (long leg) | GPIO 26 through a 220 Ω resistor |
 | Red LED | Cathode | GND |
+| Passive buzzer | + | GPIO 25 through a 100–220 Ω resistor |
+| Passive buzzer | − | GND |
 | SSD1306 OLED | VCC | 3V3 |
 | SSD1306 OLED | GND | GND |
 | SSD1306 OLED | SDA | GPIO 21 |
 | SSD1306 OLED | SCL | GPIO 22 |
 
-Check the buzzer's voltage and current rating before connecting it directly to GPIO 25. Use GPIO 25 to control a transistor driver if the buzzer requires a separate supply or more current than the GPIO can provide. Share ground with the ESP32 and add a flyback diode for an inductive buzzer. The ESP32 input expects 3.3 V logic. [ESP32 DevKitC user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html)
+The PIR's `OUT` pin stays at 3.3 V, so it connects directly to GPIO 27. Set its hold-time trimpot to the minimum and its jumper to repeat trigger (H). A passive buzzer has no oscillator, so the firmware drives GPIO 25 with a PWM tone; the series resistor keeps the coil current within the GPIO rating. [ESP32 DevKitC user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html)
 
-The LED and buzzer default to active-high. For active-low actuators, set `LedActiveHigh` or `BuzzerActiveHigh` to `false` in `wallace/HardwareConfig.h`. A three-pin active-low buzzer module with a driver can use the default push-pull output.
+### Sensor timing
 
-For a direct-wired buzzer with `+` at `3V3` and `−` at GPIO 25, set `BuzzerActiveHigh` to `false` and `BuzzerOpenDrain` to `true` in Arduino IDE, or select `-e esp32dev-buzzer-active-low` in PlatformIO. The pin pulls low during an alert and is high-impedance at rest. Use this wiring only with a 3.3 V buzzer whose operating current fits the GPIO rating. For a 5 V buzzer, use a transistor driver.
+The firmware filters PIR false triggers. Detections are ignored for the first 60 seconds after boot while the sensor settles, and the serial monitor prints `Sensor ready` when it ends. The output must stay `HIGH` for 400 ms before it counts, which rejects short spikes such as those caused by Wi-Fi transmissions. After a detection, another one is accepted only after the output returns to `LOW` and at least 3 seconds have passed.
 
-Select `-e esp32dev-prototype` when the buzzer and LED both use active-low wiring. Connect the LED anode to `3V3` through a 220 Ω resistor and its cathode to GPIO 26.
+These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`. The dashboard's sensor settings override them without reflashing, restore them, and skip the current warm-up. The device reports the remaining warm-up in each heartbeat so the dashboard can show a countdown.
 
-The prototype sensor holds `OUT` at `HIGH` with a clear beam. The firmware expects `LOW` when an obstacle enters the beam. Aim both sensor tips into clear space and adjust the trimmer until a hand in front of the tips triggers a detection, then verify that the sensor rearms when you remove the hand. Set `SensorActiveHigh` in `wallace/HardwareConfig.h` for modules that signal an obstacle with `HIGH`.
+### Sound presets
 
-### PIR sensor (HC-SR501)
-
-To use a PIR instead of the IR obstacle sensor, select `-e esp32dev-pir` (or `-e esp32dev-prototype-pir` with the active-low LED and buzzer) in PlatformIO, or uncomment `#define WALLACE_SENSOR_PIR` at the top of `wallace/HardwareConfig.h` in the Arduino IDE. Power the PIR from the `5V` pin; its `OUT` pin stays at 3.3 V and connects to GPIO 27. Set the hold-time trimpot to its minimum and the jumper to repeat trigger (H).
-
-The PIR preset filters false triggers in firmware. Detections are ignored for the first 60 seconds after boot while the sensor settles, and the serial monitor prints `Sensor ready` when it ends. The output must stay `HIGH` for 400 ms before it counts, which rejects short spikes such as those caused by Wi-Fi transmissions. After a detection, another one is accepted only after the output returns to `LOW` and at least 3 seconds have passed. Tune these values in `SensorFiltering` in `wallace/HardwareConfig.h`. The IR obstacle sensor keeps the default filter: 50 ms in each direction, no warm-up, and no cooldown.
-
-### Passive buzzer and sound presets
-
-Select `-e esp32dev-pir-passive` for a PIR with an active-high LED and a passive buzzer. A passive buzzer has no oscillator, so the firmware drives GPIO 25 with a PWM tone. Connect GPIO 25 to the buzzer's `+` leg through a 100–220 Ω resistor and its `−` leg to `GND`. Choose the sound on the dashboard: `beep`, `siren`, `chime`, or `two_tone`. Each pattern repeats every second and plays for one second in Normal mode and until rearmed in Continuous detection. Arduino IDE users can define `WALLACE_BUZZER_PASSIVE` at the top of `wallace/HardwareConfig.h`. Firmware built for an active buzzer ignores the preset.
+Choose the buzzer sound on the dashboard: `beep`, `siren`, `chime`, or `two_tone`. Each pattern repeats every second and plays for one second in Normal mode and until rearmed in Continuous detection.
 
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
@@ -71,7 +63,7 @@ pio run -d firmware -t upload
 pio device monitor -b 115200
 ```
 
-Use `pio device list` to find the serial port if necessary. Specify it with `--upload-port` for upload or `--port` for the monitor.
+From the repository root, `make wifi` writes `secrets.h` and `make esp` builds, uploads, and opens the monitor in one step. Use `pio device list` to find the serial port if necessary. Specify it with `--upload-port` for upload or `--port` for the monitor.
 
 The serial monitor reports the station MAC, Wi-Fi connection, detections, and request failures. The optional OLED shows sensor, connection, and actuator settings.
 
@@ -89,7 +81,7 @@ Local detection and alerts continue during network outages. The device keeps 32 
 
 ## Verify locally
 
-Run the native tests with `pio test -d firmware -e native`.
+Run the native tests with `make fw-test`.
 
 1. Open the dashboard at `http://localhost:5173`. Confirm the ESP32 appears online with the MAC shown on serial.
 2. Move a hand close to the sensor and hold it there for more than one second. Confirm one dashboard event, one history entry, and a one-second alert from the LED and buzzer. Move away, then approach again to confirm the sensor rearms.
