@@ -46,6 +46,8 @@ var schemaStatements = []string{
 		ADD COLUMN IF NOT EXISTS armed boolean NOT NULL DEFAULT true,
 		DROP COLUMN IF EXISTS warmup_skip_revision`,
 	`ALTER TABLE devices ADD COLUMN IF NOT EXISTS sensor_defaults jsonb`,
+	// New devices start in the latched alarm mode, labeled Normal on the dashboard.
+	`ALTER TABLE devices ALTER COLUMN mode SET DEFAULT 'continuous'`,
 }
 
 type Postgres struct {

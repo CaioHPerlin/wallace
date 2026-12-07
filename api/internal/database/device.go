@@ -154,7 +154,7 @@ func (p *Postgres) GetConfig(ctx context.Context, id string) (DeviceConfig, erro
 func (p *Postgres) UpdateConfig(ctx context.Context, id string, cfg DeviceConfig) (DeviceConfig, error) {
 	err := p.pool.QueryRow(ctx, `
 		INSERT INTO devices (id, led_enabled, buzzer_enabled, mode, alarm_revision, sound)
-		VALUES ($1, $2, $3, COALESCE(NULLIF($4, ''), 'normal'), CASE WHEN $4 = 'continuous' THEN 1 ELSE 0 END,
+		VALUES ($1, $2, $3, COALESCE(NULLIF($4, ''), 'continuous'), CASE WHEN $4 = 'normal' THEN 0 ELSE 1 END,
 		        COALESCE(NULLIF($5, ''), 'beep'))
 		ON CONFLICT (id) DO UPDATE
 		SET led_enabled = EXCLUDED.led_enabled,

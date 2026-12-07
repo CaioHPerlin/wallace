@@ -15,8 +15,9 @@ test('uses the first supported browser language with a fallback to English', () 
 });
 
 test('translates alarm actions and names in the clear history prompt', () => {
-  assert.equal(dashboardCopy['pt-BR'].continuous, 'Detecção constante');
-  assert.equal(dashboardCopy['en-US'].continuous, 'Continuous detection');
+  assert.equal(dashboardCopy['pt-BR'].continuous, 'Normal');
+  assert.equal(dashboardCopy['pt-BR'].normal, 'Teste');
+  assert.equal(dashboardCopy['en-US'].normal, 'Test');
   assert.equal(dashboardCopy['pt-BR'].confirmClear('ESP32'), 'Apagar o histórico de ESP32?');
   assert.equal(dashboardCopy['en-US'].confirmClear('ESP32'), 'Clear the history for ESP32?');
 });

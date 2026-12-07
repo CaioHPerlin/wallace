@@ -89,7 +89,7 @@ std::atomic<bool> portalRequested{false};
 std::atomic<uint32_t> connectionFlags{0};
 Preferences preferences;
 bool preferencesReady = false;
-DeviceSettings savedSettings{AllActuatorsEnabled, 0};
+DeviceSettings savedSettings{AllActuatorsEnabled | ContinuousMode, 0};
 DeviceSettings settings = savedSettings;
 AlarmStatus alarmStatus{false, 0, false, 0};
 SensorControl sensorControl{hardware::SensorFiltering, 0, 0};
@@ -458,12 +458,13 @@ void setup() {
 
   preferencesReady = preferences.begin("wallace", false);
   if (preferencesReady) {
-    uint32_t stored[] = {AllActuatorsEnabled, 0};
+    uint32_t stored[] = {AllActuatorsEnabled | ContinuousMode, 0};
     if (preferences.getBytesLength("settings") == sizeof(stored) &&
         preferences.getBytes("settings", stored, sizeof(stored)) == sizeof(stored)) {
       savedSettings = {stored[0] & StoredFlags, stored[1]};
     } else {
-      savedSettings.flags = preferences.getUChar("actuators", AllActuatorsEnabled) & AllActuatorsEnabled;
+      savedSettings.flags =
+          (preferences.getUChar("actuators", AllActuatorsEnabled) & AllActuatorsEnabled) | ContinuousMode;
     }
     settings = savedSettings;
     alarmStatus.revision = savedSettings.revision;

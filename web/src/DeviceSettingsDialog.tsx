@@ -15,7 +15,7 @@ interface DeviceSettingsDialogProps {
 const factoryConfig: Required<DeviceConfigUpdate> = {
   led_enabled: true,
   buzzer_enabled: true,
-  mode: 'normal',
+  mode: 'continuous',
   sound: 'beep',
 };
 const factoryTiming: SensorTiming = { warmup_s: null, min_active_ms: null, cooldown_s: null };
@@ -88,8 +88,8 @@ export default function DeviceSettingsDialog({
               setConfig({ ...config, mode: event.target.value as DetectionMode })
             }
           >
-            <option value="normal">{copy.normal}</option>
             <option value="continuous">{copy.continuous}</option>
+            <option value="normal">{copy.normal}</option>
           </select>
         </label>
         <label className="settings-field">
