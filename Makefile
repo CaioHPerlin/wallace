@@ -11,7 +11,7 @@ MONITOR_PORT := $(if $(PORT),--port $(PORT))
 export API_URL API_TOKEN PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help update up down logs ps ip fw-build flash monitor fw-test esp \
+.PHONY: help update up start down logs ps ip fw-build flash monitor fw-test esp \
 	test lint devices doctor demo
 
 help: ## Show this list
@@ -23,8 +23,7 @@ update: ## Fetch all branches and fast-forward the current one
 	git fetch --all --prune
 	git pull --ff-only
 
-up: ## Build and start the stack, then wait for the API
-	docker compose up --build -d
+define wait_for_api
 	@printf 'Waiting for the API'
 	@for attempt in $$(seq 60); do \
 		if curl -fsS --max-time 2 $(API_URL)/api/health/ready >/dev/null 2>&1; then echo ' ready.'; break; fi; \
@@ -34,6 +33,15 @@ up: ## Build and start the stack, then wait for the API
 	@echo "Dashboard:   http://localhost:5173"
 	@echo "Swagger:     http://localhost:5173/docs"
 	@echo "API (ESP32): http://$$(scripts/lan-ip.sh 2>/dev/null || echo '<LAN IP>'):8080"
+endef
+
+up: ## Build and start the stack, then wait for the API
+	docker compose up --build -d
+	$(wait_for_api)
+
+start: ## Start the stack without rebuilding (works offline)
+	docker compose up -d
+	$(wait_for_api)
 
 down: ## Stop the stack and keep the database
 	docker compose down

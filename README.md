@@ -178,10 +178,8 @@ Quando não houver roteador ou acesso à internet no local (por exemplo, em uma 
    - **iPhone (iOS):** em *Acesso Pessoal*, ative **Maximizar Compatibilidade** (força 2.4 GHz).
 3. **Conecte o computador ao hotspot do celular** e descubra o novo IP do PC (passo 4 — o endereço muda ao trocar de rede).
 4. **Suba a stack sem reconstruir as imagens** (não exige internet):
-   ```sh
-   docker compose up -d
-   ```
-   *(Evite `make up` offline caso ainda não tenha imagem em cache ou precise reconstruir camadas.)*
+   - **Com `make`:** `make start`
+   - **Sem `make` (ou Windows PowerShell):** `docker compose up -d`
 5. **Reconfigure o ESP32 pelo portal:** segure `BOOT` por 3 segundos, entre em `WallAce-Setup-XXXX` (`http://192.168.4.1`) e informe o nome/senha do hotspot e o novo IP do computador.
 
 **Alternativa usando o próprio computador como hotspot 2.4 GHz** (dispensa o celular após o setup, desde que a placa Wi-Fi do PC suporte modo AP):
