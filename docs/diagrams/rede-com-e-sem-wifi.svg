@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="800" y="54" text-anchor="middle" font-size="30" font-weight="700" fill="#0f172a">Modos de Rede: Com Wi-Fi e Sem Wi-Fi</text>
+  <text x="800" y="84" text-anchor="middle" font-size="16" fill="#475569">O firmware não precisa ser recompilado; basta informar rede e IP do PC no portal do ESP32</text>
+
+  <!-- Left Panel: Com Wi-Fi -->
+  <rect x="45" y="120" width="725" height="655" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="407.5" y="160" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">Cenário A — Com Wi-Fi (roteador local)</text>
+
+  <!-- Browser optional top -->
+  <rect x="267.5" y="190" width="280" height="80" rx="12" fill="#ecfeff" stroke="#0891b2" stroke-width="2"/>
+  <text x="407.5" y="226" text-anchor="middle" font-size="16" font-weight="700" fill="#164e63">Celular / Navegador (opcional)</text>
+  <text x="407.5" y="250" text-anchor="middle" font-size="13.5" fill="#0e7490">http://&lt;IP-do-PC&gt;:5173</text>
+
+  <!-- Router hub -->
+  <rect x="262.5" y="345" width="290" height="95" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="407.5" y="387" text-anchor="middle" font-size="19" font-weight="700" fill="#1e3a8a">Roteador Wi-Fi 2.4 GHz</text>
+  <text x="407.5" y="413" text-anchor="middle" font-size="13.5" fill="#1d4ed8">Rede local comum aos dispositivos</text>
+
+  <!-- PC left bottom -->
+  <rect x="80" y="545" width="280" height="115" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2.2"/>
+  <text x="220" y="585" text-anchor="middle" font-size="17" font-weight="700" fill="#7c2d12">Computador (Docker)</text>
+  <text x="220" y="611" text-anchor="middle" font-size="13.5" fill="#9a3412">API :8080 · Dashboard :5173</text>
+  <text x="220" y="635" text-anchor="middle" font-size="13.5" font-weight="600" fill="#9a3412">IP ex.: 192.168.0.10</text>
+
+  <!-- ESP32 right bottom -->
+  <rect x="455" y="545" width="280" height="115" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2.2"/>
+  <text x="595" y="585" text-anchor="middle" font-size="17" font-weight="700" fill="#14532d">ESP32 (WallAce)</text>
+  <text x="595" y="611" text-anchor="middle" font-size="13.5" fill="#166534">Conecta no Wi-Fi 2.4 GHz</text>
+  <text x="595" y="635" text-anchor="middle" font-size="13.5" fill="#166534">Envia HTTP para &lt;IP-do-PC&gt;:8080</text>
+
+  <!-- Spokes Left Panel -->
+  <line x1="407.5" y1="274" x2="407.5" y2="341" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="420" y="313" font-size="13" fill="#334155">Wi-Fi</text>
+
+  <polyline points="258.5,392 220,392 220,541" fill="none" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="146" y="468" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Wi-Fi ou cabo</text>
+
+  <polyline points="556.5,392 595,392 595,541" fill="none" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="668" y="468" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Wi-Fi 2.4 GHz</text>
+
+  <!-- Footer Left Panel -->
+  <rect x="80" y="690" width="655" height="58" rx="10" fill="#e2e8f0"/>
+  <text x="407.5" y="724" text-anchor="middle" font-size="14" font-weight="600" fill="#1e293b">Mesma rede · WPA2 pessoal · Sem isolamento de clientes (client isolation)</text>
+
+  <!-- Right Panel: Sem Wi-Fi -->
+  <rect x="830" y="120" width="725" height="655" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="1192.5" y="160" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">Cenário B — Sem Wi-Fi (sem roteador / internet)</text>
+
+  <!-- Hotspot hub -->
+  <rect x="1032.5" y="250" width="320" height="105" rx="14" fill="#fefce8" stroke="#ca8a04" stroke-width="2.5"/>
+  <text x="1192.5" y="288" text-anchor="middle" font-size="19" font-weight="700" fill="#713f12">Hotspot do celular (2.4 GHz)</text>
+  <text x="1192.5" y="314" text-anchor="middle" font-size="13.5" fill="#854d0e">Cria rede local sem roteador</text>
+  <text x="1192.5" y="335" text-anchor="middle" font-size="13" fill="#854d0e">iPhone: ativar &quot;Maximizar compatibilidade&quot;</text>
+
+  <!-- PC bottom-left right panel -->
+  <rect x="865" y="495" width="280" height="115" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2.2"/>
+  <text x="1005" y="535" text-anchor="middle" font-size="17" font-weight="700" fill="#7c2d12">Computador (Docker)</text>
+  <text x="1005" y="561" text-anchor="middle" font-size="13.5" fill="#9a3412">Conecta no hotspot do celular</text>
+  <text x="1005" y="585" text-anchor="middle" font-size="13.5" font-weight="600" fill="#9a3412">Novo IP ex.: 192.168.43.10</text>
+
+  <!-- ESP32 bottom-right right panel -->
+  <rect x="1240" y="495" width="280" height="115" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2.2"/>
+  <text x="1380" y="535" text-anchor="middle" font-size="17" font-weight="700" fill="#14532d">ESP32 (WallAce)</text>
+  <text x="1380" y="561" text-anchor="middle" font-size="13.5" fill="#166534">Segure BOOT 3 s para reconfigurar</text>
+  <text x="1380" y="585" text-anchor="middle" font-size="13.5" fill="#166534">Portal: SSID do hotspot + novo IP</text>
+
+  <!-- Spokes Right Panel -->
+  <polyline points="1028.5,302 1005,302 1005,491" fill="none" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="935" y="405" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Wi-Fi</text>
+
+  <polyline points="1356.5,302 1380,302 1380,491" fill="none" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="1450" y="405" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Wi-Fi 2.4 GHz</text>
+
+  <!-- Footer Right Panel -->
+  <rect x="865" y="645" width="655" height="103" rx="10" fill="#e2e8f0"/>
+  <text x="1192.5" y="679" text-anchor="middle" font-size="14" font-weight="600" fill="#1e293b">Internet não é necessária · Construa as imagens antes e suba com: docker compose up -d</text>
+  <text x="1192.5" y="706" text-anchor="middle" font-size="13.5" fill="#334155">O relógio do ESP32 sincroniza pelo cabeçalho HTTP Date da própria API</text>
+  <text x="1192.5" y="730" text-anchor="middle" font-size="13.5" fill="#334155">Sem rede alguma: sensor, LED, buzzer e fila de 32 eventos continuam operando localmente</text>
+
+  <!-- Bottom note bar -->
+  <rect x="45" y="800" width="1510" height="62" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="800" y="837" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">Alternativa: o próprio PC como hotspot 2.4 GHz (Linux: IP 10.42.0.1 · Windows: IP 192.168.137.1) — requer placa Wi-Fi com modo AP</text>
+</svg>

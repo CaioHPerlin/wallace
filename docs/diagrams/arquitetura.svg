@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="800" y="54" text-anchor="middle" font-size="30" font-weight="700" fill="#0f172a">Arquitetura do Sistema WallAce</text>
+  <text x="800" y="84" text-anchor="middle" font-size="16" fill="#475569">Componentes de borda, rede local e aplicação em Docker Compose</text>
+
+  <!-- Dispositivo (borda) container -->
+  <rect x="35" y="130" width="435" height="715" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" stroke-dasharray="9 6"/>
+  <text x="58" y="164" font-size="17" font-weight="700" fill="#334155">Dispositivo (borda)</text>
+
+  <!-- Computador — Docker Compose container -->
+  <rect x="785" y="130" width="510" height="715" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" stroke-dasharray="9 6"/>
+  <text x="808" y="164" font-size="17" font-weight="700" fill="#334155">Computador — Docker Compose</text>
+
+  <!-- Peripherals above ESP32 -->
+  <rect x="55" y="200" width="165" height="85" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="137.5" y="236" text-anchor="middle" font-size="16" font-weight="700" fill="#14532d">Sensor PIR</text>
+  <text x="137.5" y="260" text-anchor="middle" font-size="14" fill="#166534">HC-SR501</text>
+
+  <rect x="235" y="200" width="130" height="85" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="300" y="236" text-anchor="middle" font-size="16" font-weight="700" fill="#14532d">Botão BOOT</text>
+  <text x="300" y="260" text-anchor="middle" font-size="13" fill="#166534">segurar 3 s</text>
+
+  <!-- Celular (setup portal) -->
+  <rect x="520" y="195" width="235" height="95" rx="12" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+  <text x="637.5" y="227" text-anchor="middle" font-size="16" font-weight="700" fill="#713f12">Celular (portal inicial)</text>
+  <text x="637.5" y="250" text-anchor="middle" font-size="13" fill="#854d0e">AP WallAce-Setup-XXXX</text>
+  <text x="637.5" y="271" text-anchor="middle" font-size="13" fill="#854d0e">http://192.168.4.1</text>
+
+  <!-- ESP32 main box -->
+  <rect x="105" y="390" width="310" height="120" rx="14" fill="#f0fdf4" stroke="#15803d" stroke-width="2.5"/>
+  <text x="260" y="432" text-anchor="middle" font-size="21" font-weight="700" fill="#14532d">ESP32 (firmware)</text>
+  <text x="260" y="460" text-anchor="middle" font-size="14" fill="#166534">Lê PIR, aciona atuadores</text>
+  <text x="260" y="482" text-anchor="middle" font-size="14" fill="#166534">e mantém fila offline (32)</text>
+
+  <!-- Peripherals below ESP32 -->
+  <rect x="55" y="670" width="115" height="90" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="112.5" y="710" text-anchor="middle" font-size="17" font-weight="700" fill="#14532d">LED</text>
+  <text x="112.5" y="734" text-anchor="middle" font-size="13" fill="#166534">alerta visual</text>
+
+  <rect x="185" y="670" width="135" height="90" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="252.5" y="710" text-anchor="middle" font-size="16" font-weight="700" fill="#14532d">Buzzer passivo</text>
+  <text x="252.5" y="734" text-anchor="middle" font-size="13" fill="#166534">tons PWM</text>
+
+  <rect x="335" y="670" width="120" height="90" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="395" y="710" text-anchor="middle" font-size="16" font-weight="700" fill="#14532d">OLED</text>
+  <text x="395" y="734" text-anchor="middle" font-size="13" fill="#166534">(opcional)</text>
+
+  <!-- API Go box -->
+  <rect x="810" y="390" width="215" height="120" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="917.5" y="432" text-anchor="middle" font-size="21" font-weight="700" fill="#1e3a8a">API Go :8080</text>
+  <text x="917.5" y="460" text-anchor="middle" font-size="14" fill="#1d4ed8">Bearer token, REST</text>
+  <text x="917.5" y="482" text-anchor="middle" font-size="14" fill="#1d4ed8">e hub WebSocket</text>
+
+  <!-- PostgreSQL cylinder directly below API -->
+  <path d="M 822.5 655 L 822.5 745 A 95 16 0 0 0 1012.5 745 L 1012.5 655 Z" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <ellipse cx="917.5" cy="655" rx="95" ry="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="917.5" y="700" text-anchor="middle" font-size="18" font-weight="700" fill="#4c1d95">PostgreSQL</text>
+  <text x="917.5" y="723" text-anchor="middle" font-size="13" fill="#5b21b6">dispositivos, configs</text>
+  <text x="917.5" y="741" text-anchor="middle" font-size="13" fill="#5b21b6">e histórico</text>
+
+  <!-- Caddy box -->
+  <rect x="1130" y="390" width="145" height="120" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5"/>
+  <text x="1202.5" y="432" text-anchor="middle" font-size="19" font-weight="700" fill="#7c2d12">Caddy :5173</text>
+  <text x="1202.5" y="460" text-anchor="middle" font-size="13" fill="#9a3412">Serve SPA e</text>
+  <text x="1202.5" y="480" text-anchor="middle" font-size="13" fill="#9a3412">proxy reverso</text>
+
+  <!-- Browser / Dashboard box -->
+  <rect x="1415" y="385" width="155" height="130" rx="14" fill="#ecfeff" stroke="#0891b2" stroke-width="2.5"/>
+  <text x="1492.5" y="427" text-anchor="middle" font-size="18" font-weight="700" fill="#164e63">Navegador</text>
+  <text x="1492.5" y="453" text-anchor="middle" font-size="15" font-weight="600" fill="#155e75">Dashboard React</text>
+  <text x="1492.5" y="478" text-anchor="middle" font-size="13" fill="#0e7490">(PC ou celular)</text>
+
+  <!-- Arrows inside Dispositivo -->
+  <line x1="160" y1="285" x2="160" y2="386" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="170" y="343" font-size="13" font-weight="600" fill="#334155">GPIO 27</text>
+
+  <line x1="300" y1="285" x2="300" y2="386" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="310" y="343" font-size="13" font-weight="600" fill="#334155">GPIO 0</text>
+
+  <!-- Celular portal dashed orthogonal path -->
+  <polyline points="520,245 390,245 390,386" fill="none" stroke="#b45309" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-amber)"/>
+  <text x="637.5" y="314" text-anchor="middle" font-size="12.5" fill="#92400e">salva Wi-Fi, IP e token na flash</text>
+
+  <!-- Arrows from ESP32 to actuators -->
+  <line x1="125" y1="510" x2="125" y2="666" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="115" y="592" text-anchor="end" font-size="13" font-weight="600" fill="#334155">GPIO 26</text>
+
+  <line x1="252.5" y1="510" x2="252.5" y2="666" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="262" y="592" font-size="13" font-weight="600" fill="#334155">GPIO 25</text>
+
+  <line x1="395" y1="510" x2="395" y2="666" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="404" y="592" font-size="13" font-weight="600" fill="#334155">I²C</text>
+
+  <!-- Main horizontal arrow: ESP32 -> API -->
+  <line x1="415" y1="450" x2="806" y2="450" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="628" y="410" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">HTTP + token Bearer</text>
+  <text x="628" y="432" text-anchor="middle" font-size="13" fill="#334155">heartbeat 20 s · config 4 s · detecções</text>
+  <text x="628" y="476" text-anchor="middle" font-size="13" fill="#475569">via Wi-Fi 2.4 GHz (roteador ou hotspot)</text>
+
+  <!-- Vertical arrow: API <-> PostgreSQL -->
+  <line x1="917.5" y1="514" x2="917.5" y2="635" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="932" y="582" font-size="15" font-weight="700" fill="#334155">SQL</text>
+
+  <!-- Horizontal arrow: API <-> Caddy -->
+  <line x1="1029" y1="450" x2="1126" y2="450" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="1077.5" y="422" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">/api · /ws</text>
+  <text x="1077.5" y="439" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">/docs</text>
+
+  <!-- Horizontal arrow: Caddy <-> Navegador -->
+  <line x1="1279" y1="450" x2="1411" y2="450" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="1355" y="422" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0f172a">HTTP +</text>
+  <text x="1355" y="440" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0f172a">WebSocket</text>
+</svg>

@@ -37,19 +37,15 @@ The firmware uses the device routes in the [OpenAPI contract](docs/api.yaml). Se
 | Dashboard React/TypeScript (`web/`) | Exibir dispositivos e histórico e permitir ajustes dos atuadores               | HTTP para consultas/alterações e WebSocket para novas detecções |
 | Caddy                               | Servir o dashboard e encaminhar `/api/*`, `/ws/*` e `/docs` para a API         | Entrada do navegador na porta `5173`                            |
 
-```mermaid
-flowchart LR
-    PIR[Sensor PIR] --> ESP[ESP32 / firmware]
-    ESP --> Atuadores[LED e buzzer]
-    ESP <-->|HTTP via Wi-Fi| API[API Go]
-    Browser[Dashboard no navegador] <-->|HTTP e WebSocket| Caddy[Caddy]
-    Caddy <-->|HTTP e WebSocket| API
-    API <-->|SQL| DB[(PostgreSQL)]
-```
+![Arquitetura do WallAce](docs/diagrams/arquitetura.svg)
+
+> Para slides e apresentações, os diagramas em alta resolução (`1920 px`) também estão disponíveis em [`docs/diagrams/`](docs/diagrams/): [`arquitetura.png`](docs/diagrams/arquitetura.png), [`rede-com-e-sem-wifi.png`](docs/diagrams/rede-com-e-sem-wifi.png) e [`ciclo-deteccao-comando.png`](docs/diagrams/ciclo-deteccao-comando.png).
 
 O Compose executa API, dashboard/Caddy e banco. O firmware é desenvolvido e gravado separadamente no ESP32.
 
 ### Fluxo de uma detecção
+
+![Ciclo de detecção e controle remoto](docs/diagrams/ciclo-deteccao-comando.svg)
 
 1. O PIR detecta movimento; o firmware decide se aciona LED e buzzer usando a última configuração recebida.
 2. O ESP32 envia `POST /api/devices/{device_id}/detections` com o instante da detecção em segundos Unix.
@@ -62,25 +58,160 @@ Ao mudar um toggle, o dashboard envia `PUT /api/devices/{device_id}/config`. A A
 
 O ESP32 deve enviar `POST /api/devices/{device_id}/heartbeat` a cada **15–30 segundos**. A API considera o dispositivo online quando o último heartbeat tem até **60 segundos**. O dashboard consulta a lista de dispositivos a cada **5 segundos**, atualizando presença e configurações. Atualmente, o WebSocket transmite apenas detecções.
 
-## Subindo e Acessando a Stack
+## Configuração do Zero em Qualquer PC
 
-Se precisar personalizar a configuração local, crie um `.env` a partir de `.env.example`. Na raiz do repositório, execute:
+O firmware já compilado e gravado no ESP32 lê as credenciais de rede e o endereço da API diretamente do **portal de configuração** salvo na memória flash. Por isso, não é necessário recompilar nem regravar a placa para rodar o WallAce em outro computador ou em outra rede.
+
+### 1. Pré-requisitos
+
+- **Git** instalado para clonar o repositório.
+- **Docker Desktop** (Windows ou macOS) ou **Docker Engine + plugin Docker Compose** (Linux) em execução.
+- **`make`** (opcional, disponível nativamente no Linux e macOS; no Windows, use diretamente os comandos `docker compose` no PowerShell indicados abaixo).
+- **ESP32 já gravado** alimentado por cabo USB, carregador de parede ou power bank (não precisa de drivers nem de conexão USB de dados para operar).
+- **Um celular** (para configurar o ESP32 pelo portal Wi-Fi e, opcionalmente, criar um hotspot).
+- *PlatformIO* só é necessário se você precisar recompilar ou regravar o firmware (veja [firmware/README.md](firmware/README.md)).
+
+### 2. Obter o código
 
 ```sh
-docker compose up --build
+git clone https://github.com/CaioHPerlin/wallace.git
+cd wallace
 ```
+
+Opcionalmente, crie um `.env` a partir de `.env.example` para personalizar banco e token:
+
+```sh
+cp .env.example .env
+```
+
+> **Importante:** Se alterar `API_TOKEN` no `.env` (o padrão é `dev-token`), informe exatamente o mesmo token no portal de configuração do ESP32 e reconstrua os containers para atualizar o dashboard.
+
+### 3. Subir a stack (API, dashboard e banco)
+
+Na primeira execução é necessário acesso à internet para baixar as imagens Docker, módulos Go e pacotes npm. Na raiz do repositório:
+
+- **Linux / macOS (com `make`):**
+  ```sh
+  make up
+  ```
+- **Windows (PowerShell) ou sem `make`:**
+  ```sh
+  docker compose up --build -d
+  ```
+
+Verifique se a API responde em <http://localhost:8080/api/health/ready> (deve retornar `200 OK`).
 
 | Acesso                            | Endereço                                  |
 | --------------------------------- | ----------------------------------------- |
-| Dashboard                         | <http://localhost:5173>                   |
+| Dashboard (neste PC)              | <http://localhost:5173>                   |
+| Dashboard (pelo celular na rede)  | `http://<IP-do-PC>:5173`                  |
 | Swagger pelo Caddy                | <http://localhost:5173/docs>              |
 | Swagger diretamente na API        | <http://localhost:8080/docs>              |
 | Contrato OpenAPI servido pela API | <http://localhost:8080/docs/openapi.yaml> |
-| API para o ESP32                  | `http://<IP-do-computador-na-rede>:8080`  |
+| API para o ESP32                  | `http://<IP-do-PC>:8080`                  |
 
-No navegador do computador que executa a stack, `localhost` aponta para esse computador. No ESP32 ou em outro computador, use o IP da máquina que executa o Compose. Os nomes `api` e `db` são endereços internos da rede Docker.
+No navegador do computador que executa a stack, `localhost` aponta para esse computador. No ESP32 ou no celular, use o IP do computador na rede local. Os nomes `api` e `db` são endereços internos da rede Docker.
 
-Para encerrar, use `docker compose down`. O volume do PostgreSQL preserva os dados entre reinicializações da stack.
+Para encerrar a stack preservando os dados do PostgreSQL:
+
+```sh
+make down
+# ou sem make:
+docker compose down
+```
+
+### 4. Descobrir o IP do PC e liberar o firewall
+
+Descubra o endereço IPv4 da interface de rede do computador (Wi-Fi ou cabo) conectada à mesma rede do ESP32:
+
+- **Com `make` (Linux / macOS):** `make ip`
+- **Linux:** `ip -4 route get 1.1.1.1` (campo após `src`)
+- **macOS:** `ipconfig getifaddr en0`
+- **Windows (PowerShell):** `ipconfig` (procure `Endereço IPv4` do adaptador Wi-Fi ou Ethernet ativo)
+
+Garanta que o firewall do sistema operacional permita conexões de entrada na porta TCP **8080** (para o ESP32) e, se for abrir o dashboard pelo celular, também na porta **5173**:
+
+- **Windows:** defina o perfil da rede Wi-Fi como **Rede Privada** e permita o Docker Desktop no Firewall do Windows.
+- **Linux (`ufw`):** `sudo ufw allow 8080/tcp` e `sudo ufw allow 5173/tcp`.
+
+**Teste rápido antes de configurar o ESP32:** conecte o celular na mesma rede e abra `http://<IP-do-PC>:8080/api/health/ready` no navegador do celular. Se responder normalmente, o ESP32 também conseguirá alcançar a API.
+
+### 5. Conectar o ESP32 pelo portal de configuração
+
+1. Alimente o ESP32. Se ele ainda não tiver nenhuma rede salva, o portal abre automaticamente na inicialização; caso já tenha configurações antigas, **segure o botão `BOOT` (GPIO 0) por 3 segundos** com a placa ligada até o LED começar a piscar lentamente.
+2. No celular, abra as configurações de Wi-Fi e conecte-se à rede aberta **`WallAce-Setup-XXXX`** (não pede senha).
+3. A página de configuração deve abrir sozinha. Se não abrir, acesse **`http://192.168.4.1`** no navegador do celular.
+   - Se o celular avisar que a rede está *"sem internet"* e perguntar se deseja trocar de rede, **escolha permanecer conectado**.
+4. Preencha os campos do formulário:
+   - **Wi-Fi network (2.4 GHz):** selecione ou digite o nome (SSID) da rede 2.4 GHz.
+   - **Password:** senha da rede (deixe em branco se quiser manter a senha salva anteriormente ao atualizar apenas o IP).
+   - **Computer address:** informe o IP do computador obtido no passo 4 (por exemplo, `192.168.0.10`; `http://` e `:8080` são adicionados automaticamente se omitidos).
+   - **API token:** `dev-token` (ou o valor definido em `API_TOKEN` no `.env`).
+5. Clique em **Save and restart**. O ESP32 reinicia e passa a tentar conexão com a rede informada.
+
+> Se ninguém se conectar ao ponto de acesso por 5 minutos, o portal fecha sozinho e a placa volta a tentar a rede salva anteriormente. As configurações ficam gravadas na flash mesmo após desligar ou regravar a placa.
+
+### 6. Confirmar que está funcionando
+
+- Em até **20 segundos** após conectar ao Wi-Fi, o ESP32 aparece online no dashboard (`http://localhost:5173`) identificado pelo seu endereço MAC.
+- Para conferir via linha de comando (Linux/macOS): `make devices`.
+- Se o ESP32 estiver no USB do PC, `make monitor` (ou monitor serial em `115200` baud) exibe `Wi-Fi connected: <IP>`.
+- Na inicialização, o sensor PIR passa por **60 segundos de aquecimento** antes de aceitar detecções — se quiser testar imediatamente, use o botão de armar na hora pelo dashboard.
+
+### Cenário A — Com Wi-Fi
+
+Use um roteador Wi-Fi comum seguindo estes requisitos:
+
+- **Banda 2.4 GHz** (o ESP32 não suporta redes 5 GHz).
+- Segurança **WPA2 pessoal** (ou rede aberta); redes corporativas/universitárias com login por usuário/certificado (**WPA2-Enterprise / eduroam**) ou com página web de autenticação (**captive portal**) não funcionam.
+- **Computador e ESP32 na mesma rede local**, sem **isolamento de clientes (client isolation / AP isolation)** no roteador. Redes de visitantes costumam ativar esse isolamento; nesse caso, use o Cenário B.
+
+### Cenário B — Sem Wi-Fi (sem roteador e sem internet)
+
+![Modos de rede com e sem Wi-Fi](docs/diagrams/rede-com-e-sem-wifi.svg)
+
+Quando não houver roteador ou acesso à internet no local (por exemplo, em uma apresentação):
+
+1. **Prepare as imagens Docker com antecedência enquanto tiver internet** executando `docker compose build` (ou `make up` uma vez).
+2. **Crie um hotspot no celular em 2.4 GHz:**
+   - **Android:** ative o Ponto de Acesso / Roteador Wi-Fi e configure a banda para **2.4 GHz**.
+   - **iPhone (iOS):** em *Acesso Pessoal*, ative **Maximizar Compatibilidade** (força 2.4 GHz).
+3. **Conecte o computador ao hotspot do celular** e descubra o novo IP do PC (passo 4 — o endereço muda ao trocar de rede).
+4. **Suba a stack sem reconstruir as imagens** (não exige internet):
+   ```sh
+   docker compose up -d
+   ```
+   *(Evite `make up` offline caso ainda não tenha imagem em cache ou precise reconstruir camadas.)*
+5. **Reconfigure o ESP32 pelo portal:** segure `BOOT` por 3 segundos, entre em `WallAce-Setup-XXXX` (`http://192.168.4.1`) e informe o nome/senha do hotspot e o novo IP do computador.
+
+**Alternativa usando o próprio computador como hotspot 2.4 GHz** (dispensa o celular após o setup, desde que a placa Wi-Fi do PC suporte modo AP):
+
+- **Linux (`NetworkManager`):**
+  ```sh
+  nmcli device wifi hotspot ifname <wlan0> band bg ssid WallAce-Net password <senha>
+  ```
+  O IP do PC nessa rede costuma ser `10.42.0.1`.
+- **Windows:** ative o *Hotspot Móvel* em **2.4 GHz** (o IP do PC costuma ser `192.168.137.1`; o Windows pode exigir uma conexão ativa para compartilhar — se não houver, use o hotspot do celular).
+
+> **Observações do modo offline:** O dashboard e a API funcionam integralmente sem internet. O relógio do ESP32 sincroniza a data/hora pelo cabeçalho HTTP `Date` das respostas da própria API. Apenas a interface do Swagger (`/docs`) carrega assets externos do `unpkg` e pode não renderizar sem internet.
+
+### Cenário C — ESP32 sem nenhuma rede
+
+Se o Wi-Fi cair ou não houver servidor disponível, o ESP32 continua operando localmente de forma autônoma:
+
+- Lê o sensor PIR e aciona LED e buzzer usando a última configuração salva na flash (modo Normal ou Teste, som e temporização).
+- Guarda até **32 detecções em fila na memória RAM** com o instante em que ocorreram e tenta reenviá-las a cada 5 segundos (a fila é perdida se a placa reiniciar).
+- O dashboard marca o dispositivo como **offline** após **60 segundos** sem heartbeat; assim que a conexão retorna, os eventos enfileirados são enviados automaticamente.
+
+### Problemas comuns
+
+| Sintoma                                | Causa provável e solução                                                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Dispositivo não aparece no dashboard   | Verifique IP do PC, firewall (porta `8080`), banda `2.4 GHz`, isolamento de clientes no roteador e se o `API_TOKEN` coincide (`401` no monitor serial). |
+| Trocou de rede e parou de conectar     | O IP do PC mudou. Segure `BOOT` por 3 s, acesse `http://192.168.4.1` e atualize a rede e o novo IP.                            |
+| Portal `WallAce-Setup-XXXX` não abre   | Se já houver uma rede salva, a placa não abre o portal sozinha; segure `BOOT` por 3 s com o ESP32 já ligado até o LED piscar.  |
+| Está no Windows e `make` não funciona  | Execute os comandos `docker compose ...` e `ipconfig` diretamente no PowerShell.                                                |
+| Placa travada ou comportamento atípico | Conecte via USB e regrave o firmware com `make flash` (ou PlatformIO / Arduino IDE conforme [firmware/README.md](firmware/README.md)). |
 
 ### Acesso e autenticação
 
