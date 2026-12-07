@@ -6,7 +6,7 @@ import {
   listDetections,
   listDevices,
   makeId,
-  rearmAlarm,
+  disarmSensor,
   renameDevice,
   updateConfig,
   updateSensorTiming,
@@ -15,11 +15,15 @@ import {
 import { mergeDetections } from './history';
 import { dashboardCopy, initialLanguage, languageStorageKey } from './language';
 import DeviceCard from './DeviceCard';
+import { alertingDevices, detectionAlertMs } from './alerts';
 import EventLog from './EventLog';
 import { appendLog, deviceChanges, type LogEntry } from './eventLog';
 
 export default function App() {
   const [devices, setDevices] = useState<Device[]>([]);
+  const [ringingUntil, setRingingUntil] = useState<Record<string, number>>({});
+  // Advances when a detection alert expires so the banner can drop it.
+  const [alertClock, setAlertClock] = useState(() => Date.now());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detections, setDetections] = useState<Record<string, Detection[]>>({});
   const [apiUnavailable, setApiUnavailable] = useState(false);
@@ -126,6 +130,9 @@ export default function App() {
             kind: detection.kind,
           };
           setLog((prev) => appendLog(prev, [entry]));
+          if (detection.kind === 'detection') {
+            setRingingUntil((prev) => ({ ...prev, [id]: Date.now() + detectionAlertMs }));
+          }
           const pending = historyRequests.current.get(id);
           if (pending) pending.latest = mergeDetections([detection], pending.latest);
           setDetections((prev) => ({
@@ -200,14 +207,15 @@ export default function App() {
     );
   }, []);
 
-  const handleRearm = useCallback(
-    async (id: string, revision: number) => {
-      await rearmAlarm(id, revision);
+  const handleDisarm = useCallback(
+    async (id: string) => {
+      await disarmSensor(id);
       ++deviceRequest.current;
+      setRingingUntil((prev) => ({ ...prev, [id]: 0 }));
       setDevices((prev) =>
         prev.map((device) =>
-          device.device_id === id && device.alarm_revision === revision
-            ? { ...device, rearm_pending: true }
+          device.device_id === id
+            ? { ...device, armed: false, alarm_active: false, warmup_until: null }
             : device,
         ),
       );
@@ -216,8 +224,34 @@ export default function App() {
     [refreshDevices],
   );
 
+  useEffect(() => {
+    const pending = Object.values(ringingUntil).filter((until) => until > alertClock);
+    if (pending.length === 0) return;
+    const delay = Math.max(0, Math.min(...pending) - Date.now());
+    const timer = window.setTimeout(() => setAlertClock(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [ringingUntil, alertClock]);
+
+  const alerting = alertingDevices(devices, ringingUntil, alertClock);
+  const alertingIds = new Set(alerting.map((device) => device.device_id));
+
   return (
     <main className="page-shell">
+      {alerting.length > 0 && (
+        <div className="alarm-banner" role="alert">
+          {alerting.map((device) => (
+            <div key={device.device_id} className="alarm-banner-item">
+              <span className="alarm-banner-icon" aria-hidden="true">
+                !
+              </span>
+              <strong>{copy.alarmBanner(device.name || device.device_id)}</strong>
+              <button type="button" onClick={() => void handleDisarm(device.device_id)}>
+                {copy.disarm}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <header className="topbar">
         <a className="brand" href="/" aria-label={copy.home}>
           <span className="brand-mark" aria-hidden="true">
@@ -309,7 +343,8 @@ export default function App() {
                 onRename={handleRename}
                 onUpdateConfig={handleUpdateConfig}
                 onClearHistory={handleClear}
-                onRearm={handleRearm}
+                onDisarm={handleDisarm}
+                alerting={alertingIds.has(device.device_id)}
                 onUpdateSensorTiming={handleUpdateSensorTiming}
                 onArm={handleArm}
               />

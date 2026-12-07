@@ -32,7 +32,9 @@ export interface DeviceConfig extends DeviceConfigUpdate, SensorTiming {
   mode: DetectionMode;
   sound: BuzzerSound;
   alarm_revision: number;
-  warmup_skip_revision: number;
+  armed: boolean;
+  arm_revision: number;
+  arm_delay_s: number;
 }
 
 export interface Detection {

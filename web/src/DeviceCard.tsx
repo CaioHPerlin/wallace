@@ -22,12 +22,13 @@ interface DeviceCardProps {
   onRename: (deviceId: string, name: string) => Promise<void>;
   onUpdateConfig: (deviceId: string, config: DeviceConfigUpdate) => Promise<void>;
   onClearHistory: (deviceId: string) => Promise<void>;
-  onRearm: (deviceId: string, revision: number) => Promise<void>;
+  onDisarm: (deviceId: string) => Promise<void>;
+  alerting: boolean;
   onUpdateSensorTiming: (deviceId: string, timing: SensorTiming) => Promise<void>;
   onArm: (deviceId: string, delaySeconds: number) => Promise<void>;
 }
 
-type ActionError = 'saveError' | 'renameError' | 'clearError' | 'rearmError' | 'armError';
+type ActionError = 'saveError' | 'renameError' | 'clearError' | 'disarmError' | 'armError';
 
 // Long enough to walk out of the room after pressing the button.
 const armDelaySeconds = 15;
@@ -41,7 +42,8 @@ export default function DeviceCard({
   onRename,
   onUpdateConfig,
   onClearHistory,
-  onRearm,
+  onDisarm,
+  alerting,
   onUpdateSensorTiming,
   onArm,
 }: DeviceCardProps) {
@@ -49,7 +51,6 @@ export default function DeviceCard({
   const [draft, setDraft] = useState(device.name);
   const [savingConfig, setSavingConfig] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [rearming, setRearming] = useState(false);
   const [arming, setArming] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [actionError, setActionError] = useState<ActionError | null>(null);
@@ -71,7 +72,7 @@ export default function DeviceCard({
   const copy = dashboardCopy[language];
   const displayName = device.name || device.device_id;
   const continuous = device.mode === 'continuous';
-  const rearmPending = rearming || device.rearm_pending;
+  const armed = device.armed !== false;
   const formatTimestamp = (ts: number | null) =>
     ts === null ? copy.never : new Date(ts * 1000).toLocaleTimeString(language);
 
@@ -128,20 +129,22 @@ export default function DeviceCard({
     }
   };
 
-  const rearm = async () => {
-    setRearming(true);
+  const disarm = async () => {
+    setArming(true);
     setActionError(null);
     try {
-      await onRearm(device.device_id, device.alarm_revision);
+      await onDisarm(device.device_id);
     } catch {
-      setActionError('rearmError');
+      setActionError('disarmError');
     } finally {
-      setRearming(false);
+      setArming(false);
     }
   };
 
   return (
-    <article className={`device-card${selected ? ' is-selected' : ''}`}>
+    <article
+      className={`device-card${selected ? ' is-selected' : ''}${alerting ? ' is-alerting' : ''}`}
+    >
       <div className="device-main" onClick={() => onSelect(device.device_id)}>
         <span className={`status-dot ${device.online ? 'status-online' : 'status-offline'}`} />
         <span className="device-identity">
@@ -236,40 +239,44 @@ export default function DeviceCard({
           onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}
         />
       )}
-      {device.online && (
-        <div className="device-alarm is-warmup">
-          {warmupLeft > 0 ? (
-            <>
-              <span className="warmup-status" role="status">
-                <span className="spinner" aria-hidden="true" />
-                {copy.warmingUp(warmupLeft)}
-              </span>
-              <button type="button" disabled={arming} onClick={() => void arm(0)}>
-                {copy.armNow}
-              </button>
-            </>
-          ) : (
-            <>
-              <span>{copy.armed}</span>
-              <button type="button" disabled={arming} onClick={() => void arm(armDelaySeconds)}>
-                {copy.armIn(armDelaySeconds)}
-              </button>
-            </>
+      <div className={`device-alarm ${alerting ? 'is-sounding' : 'is-warmup'}`}>
+        {alerting ? (
+          <span className="alarm-status" role="alert">
+            {copy.alarmActive}
+          </span>
+        ) : !armed ? (
+          <span>{copy.disarmed}</span>
+        ) : warmupLeft > 0 ? (
+          <span className="warmup-status" role="status">
+            <span className="spinner" aria-hidden="true" />
+            {copy.warmingUp(warmupLeft)}
+          </span>
+        ) : (
+          <span className="armed-status">{copy.armed}</span>
+        )}
+        <span className="arm-actions">
+          {!armed && (
+            <button type="button" disabled={arming} onClick={() => void arm(armDelaySeconds)}>
+              {copy.armIn(armDelaySeconds)}
+            </button>
           )}
-        </div>
-      )}
-      {continuous && device.alarm_active && (
-        <div className="device-alarm">
-          <span>{copy.alarmActive}</span>
-          <button
-            type="button"
-            disabled={!device.online || rearmPending}
-            onClick={() => void rearm()}
-          >
-            {rearmPending ? copy.rearming : copy.rearm}
-          </button>
-        </div>
-      )}
+          {(!armed || warmupLeft > 0) && (
+            <button type="button" disabled={arming} onClick={() => void arm(0)}>
+              {copy.armNow}
+            </button>
+          )}
+          {armed && (
+            <button
+              type="button"
+              className="disarm-button"
+              disabled={arming}
+              onClick={() => void disarm()}
+            >
+              {copy.disarm}
+            </button>
+          )}
+        </span>
+      </div>
       {actionError && (
         <p className="device-action-error" role="alert">
           {copy[actionError]}

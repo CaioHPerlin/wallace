@@ -58,6 +58,10 @@ export function clearDetections(deviceId: string): Promise<void> {
   return request<void>(`/api/devices/${deviceId}/detections`, { method: 'DELETE' });
 }
 
+export function disarmSensor(deviceId: string): Promise<void> {
+  return request<void>(`/api/devices/${deviceId}/disarm`, { method: 'POST' });
+}
+
 export function rearmAlarm(deviceId: string, revision: number): Promise<void> {
   return request<void>(`/api/devices/${deviceId}/alarm/rearm`, {
     method: 'POST',
