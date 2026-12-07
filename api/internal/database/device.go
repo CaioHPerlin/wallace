@@ -33,6 +33,23 @@ type DeviceConfig struct {
 	Mode          string `json:"mode"`
 	Sound         string `json:"sound"`
 	AlarmRevision int64  `json:"alarm_revision"`
+	SensorTiming
+	WarmupSkipRevision int64 `json:"warmup_skip_revision"`
+}
+
+// SensorTiming overrides the board's detection filter; nil keeps the board default.
+type SensorTiming struct {
+	WarmupS     *int64 `json:"warmup_s"`
+	MinActiveMs *int64 `json:"min_active_ms"`
+	CooldownS   *int64 `json:"cooldown_s"`
+}
+
+const configColumns = `led_enabled, buzzer_enabled, mode, sound, alarm_revision,
+	warmup_s, min_active_ms, cooldown_s, warmup_skip_revision`
+
+func (c *DeviceConfig) scanFields() []any {
+	return []any{&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.Sound, &c.AlarmRevision,
+		&c.WarmupS, &c.MinActiveMs, &c.CooldownS, &c.WarmupSkipRevision}
 }
 
 type DeviceStatus struct {
@@ -58,13 +75,13 @@ type Detection struct {
 	Kind string `json:"kind"`
 }
 
-const statusColumns = `led_enabled, buzzer_enabled, mode, sound, alarm_revision, last_heartbeat,
+const statusColumns = configColumns + `, last_heartbeat,
 	applied_alarm_revision IS NOT NULL, alarm_active,
 	COALESCE(alarm_active AND applied_alarm_revision <> alarm_revision, false), warmup_until`
 
 func (s *DeviceStatus) scanFields() []any {
-	return []any{&s.LEDEnabled, &s.BuzzerEnabled, &s.Mode, &s.Sound, &s.AlarmRevision,
-		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending, &s.WarmupUntil}
+	return append(s.DeviceConfig.scanFields(),
+		&s.LastHeartbeat, &s.AlarmSupported, &s.AlarmActive, &s.RearmPending, &s.WarmupUntil)
 }
 
 func (p *Postgres) ListDevices(ctx context.Context) ([]Device, error) {
@@ -113,8 +130,8 @@ func (p *Postgres) GetConfig(ctx context.Context, id string) (DeviceConfig, erro
 	}
 
 	var c DeviceConfig
-	err := p.pool.QueryRow(ctx, `SELECT led_enabled, buzzer_enabled, mode, sound, alarm_revision FROM devices WHERE id = $1`, id).
-		Scan(&c.LEDEnabled, &c.BuzzerEnabled, &c.Mode, &c.Sound, &c.AlarmRevision)
+	err := p.pool.QueryRow(ctx, `SELECT `+configColumns+` FROM devices WHERE id = $1`, id).
+		Scan(c.scanFields()...)
 	if err != nil {
 		return DeviceConfig{}, err
 	}
@@ -134,13 +151,42 @@ func (p *Postgres) UpdateConfig(ctx context.Context, id string, cfg DeviceConfig
 		    mode = COALESCE(NULLIF($4, ''), devices.mode),
 		    sound = COALESCE(NULLIF($5, ''), devices.sound),
 		    updated_at = now()
-		RETURNING led_enabled, buzzer_enabled, mode, sound, alarm_revision`,
+		RETURNING `+configColumns,
 		id, cfg.LEDEnabled, cfg.BuzzerEnabled, cfg.Mode, cfg.Sound).
-		Scan(&cfg.LEDEnabled, &cfg.BuzzerEnabled, &cfg.Mode, &cfg.Sound, &cfg.AlarmRevision)
+		Scan(cfg.scanFields()...)
 	if err != nil {
 		return DeviceConfig{}, err
 	}
 	return cfg, nil
+}
+
+func (p *Postgres) UpdateSensorTiming(ctx context.Context, id string, timing SensorTiming) (DeviceConfig, error) {
+	if err := p.ensureDevice(ctx, id); err != nil {
+		return DeviceConfig{}, err
+	}
+
+	var c DeviceConfig
+	err := p.pool.QueryRow(ctx, `
+		UPDATE devices SET warmup_s = $2, min_active_ms = $3, cooldown_s = $4, updated_at = now()
+		WHERE id = $1
+		RETURNING `+configColumns, id, timing.WarmupS, timing.MinActiveMs, timing.CooldownS).
+		Scan(c.scanFields()...)
+	if err != nil {
+		return DeviceConfig{}, err
+	}
+	return c, nil
+}
+
+// SkipWarmup queues a skip for the device's next config poll and clears the
+// reported deadline so dashboards stop the countdown right away.
+func (p *Postgres) SkipWarmup(ctx context.Context, id string) error {
+	if err := p.ensureDevice(ctx, id); err != nil {
+		return err
+	}
+	_, err := p.pool.Exec(ctx, `UPDATE devices
+		SET warmup_skip_revision = warmup_skip_revision + 1, warmup_until = NULL, updated_at = now()
+		WHERE id = $1`, id)
+	return err
 }
 
 func (p *Postgres) RecordHeartbeat(ctx context.Context, id string, alarm *AlarmReport) error {

@@ -22,6 +22,8 @@ type DeviceStore interface {
 	RenameDevice(context.Context, string, string) (database.Device, error)
 	GetConfig(context.Context, string) (database.DeviceConfig, error)
 	UpdateConfig(context.Context, string, database.DeviceConfig) (database.DeviceConfig, error)
+	UpdateSensorTiming(context.Context, string, database.SensorTiming) (database.DeviceConfig, error)
+	SkipWarmup(context.Context, string) error
 	RecordHeartbeat(context.Context, string, *database.AlarmReport) error
 	RearmAlarm(context.Context, string, int64) error
 	GetStatus(context.Context, string) (database.DeviceStatus, error)
@@ -50,6 +52,8 @@ func (h *DeviceHandler) Routes() chi.Router {
 		r.Patch("/", h.rename)
 		r.Get("/config", h.getConfig)
 		r.Put("/config", h.updateConfig)
+		r.Put("/sensor", h.updateSensorTiming)
+		r.Post("/warmup/skip", h.skipWarmup)
 		r.Post("/heartbeat", h.heartbeat)
 		r.Post("/alarm/rearm", h.rearmAlarm)
 		r.Get("/status", h.status)
@@ -128,6 +132,48 @@ func (h *DeviceHandler) updateConfig(w nethttp.ResponseWriter, r *nethttp.Reques
 		return
 	}
 	writeJSON(w, nethttp.StatusOK, cfg)
+}
+
+// Sensor timing limits keep a typo from disabling detection for a long time.
+const (
+	maxWarmupS           = 300
+	minMinimumActiveMs   = 50
+	maxMinimumActiveMs   = 5000
+	maxDetectionCooldown = 60
+)
+
+func (h *DeviceHandler) updateSensorTiming(w nethttp.ResponseWriter, r *nethttp.Request) {
+	var timing database.SensorTiming
+	if err := json.NewDecoder(r.Body).Decode(&timing); err != nil {
+		writeError(w, nethttp.StatusBadRequest, "invalid request body")
+		return
+	}
+	if !inRange(timing.WarmupS, 0, maxWarmupS) ||
+		!inRange(timing.MinActiveMs, minMinimumActiveMs, maxMinimumActiveMs) ||
+		!inRange(timing.CooldownS, 0, maxDetectionCooldown) {
+		writeError(w, nethttp.StatusBadRequest, "sensor timing out of range")
+		return
+	}
+	cfg, err := h.store.UpdateSensorTiming(r.Context(), chi.URLParam(r, "deviceID"), timing)
+	if err != nil {
+		writeError(w, nethttp.StatusInternalServerError, "update sensor timing")
+		return
+	}
+	writeJSON(w, nethttp.StatusOK, cfg)
+}
+
+func inRange(value *int64, low, high int64) bool {
+	return value == nil || (*value >= low && *value <= high)
+}
+
+func (h *DeviceHandler) skipWarmup(w nethttp.ResponseWriter, r *nethttp.Request) {
+	deviceID := chi.URLParam(r, "deviceID")
+	if err := h.store.SkipWarmup(r.Context(), deviceID); err != nil {
+		writeError(w, nethttp.StatusInternalServerError, "skip warm-up")
+		return
+	}
+	h.notifier.Broadcast(DashboardEvent{Type: "device_state", DeviceID: deviceID})
+	w.WriteHeader(nethttp.StatusNoContent)
 }
 
 func (h *DeviceHandler) heartbeat(w nethttp.ResponseWriter, r *nethttp.Request) {

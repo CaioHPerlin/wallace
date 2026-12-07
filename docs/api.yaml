@@ -286,6 +286,52 @@ paths:
           $ref: "#/components/responses/InternalError"
         "200":
           description: Heartbeat recorded
+  /api/devices/{device_id}/sensor:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    put:
+      summary: Set the sensor timing overrides
+      description: Replaces all three overrides. A null or omitted value restores the board default, so an empty object restores every default. The device applies the timing on its next config poll.
+      tags: [Configuration]
+      operationId: updateSensorTiming
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorTiming"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "200":
+          description: Sensor timing updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceConfig"
+  /api/devices/{device_id}/warmup/skip:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      summary: Skip the current sensor warm-up
+      description: Advances `warmup_skip_revision`. The device ends its warm-up when the revision changes after boot, so a request sent before a reboot does not skip the next warm-up.
+      tags: [Configuration]
+      operationId: skipSensorWarmup
+      security:
+        - bearerAuth: []
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "204":
+          description: Skip queued
   /api/devices/{device_id}/alarm/rearm:
     parameters:
       - $ref: "#/components/parameters/DeviceId"
@@ -485,15 +531,42 @@ components:
           enum: [beep, siren, chime, two_tone]
           description: Passive buzzer preset. Firmware built for an active buzzer ignores it.
           example: siren
+    SensorTiming:
+      type: object
+      description: Overrides for the board's detection filter. Null keeps the default compiled into the firmware.
+      properties:
+        warmup_s:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 300
+          description: Seconds after boot during which detections are ignored.
+          example: 30
+        min_active_ms:
+          type: [integer, "null"]
+          minimum: 50
+          maximum: 5000
+          description: How long the sensor must stay active before a detection counts.
+          example: 400
+        cooldown_s:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 60
+          description: Minimum interval between two reported detections.
+          example: 3
     DeviceConfig:
       allOf:
         - $ref: "#/components/schemas/DeviceConfigInput"
+        - $ref: "#/components/schemas/SensorTiming"
         - type: object
-          required: [mode, sound, alarm_revision]
+          required: [mode, sound, alarm_revision, warmup_s, min_active_ms, cooldown_s, warmup_skip_revision]
           properties:
             alarm_revision:
               type: integer
               minimum: 0
+            warmup_skip_revision:
+              type: integer
+              minimum: 0
+              description: Advances on each warm-up skip request.
     AlarmReport:
       type: object
       required: [alarm_active, alarm_revision]

@@ -31,6 +31,7 @@ type fakeStore struct {
 	rearmRevision  int64
 	clearedDevice  string
 	clearErr       error
+	skipCalls      int
 }
 
 func (f *fakeStore) ListDevices(context.Context) ([]database.Device, error) {
@@ -43,6 +44,16 @@ func (f *fakeStore) RenameDevice(_ context.Context, id, name string) (database.D
 		return database.Device{}, f.renameErr
 	}
 	return database.Device{ID: id, Name: name}, nil
+}
+
+func (f *fakeStore) UpdateSensorTiming(_ context.Context, _ string, timing database.SensorTiming) (database.DeviceConfig, error) {
+	f.config.SensorTiming = timing
+	return f.config, f.configErr
+}
+
+func (f *fakeStore) SkipWarmup(context.Context, string) error {
+	f.skipCalls++
+	return nil
 }
 
 func (f *fakeStore) GetConfig(context.Context, string) (database.DeviceConfig, error) {
@@ -257,6 +268,21 @@ func TestAlarmCommandsAndReports(t *testing.T) {
 		t.Fatalf("omitted sound changed the preset: %+v", store.config)
 	}
 	request(nethttp.MethodPut, "/config", `{"sound":"horn"}`, 400)
+	request(nethttp.MethodPut, "/sensor", `{"warmup_s":10,"min_active_ms":200,"cooldown_s":null}`, 200)
+	if timing := store.config.SensorTiming; *timing.WarmupS != 10 || *timing.MinActiveMs != 200 || timing.CooldownS != nil {
+		t.Fatalf("unexpected sensor timing: %+v", timing)
+	}
+	request(nethttp.MethodPut, "/sensor", `{}`, 200)
+	if store.config.WarmupS != nil {
+		t.Fatalf("restoring defaults kept %+v", store.config.SensorTiming)
+	}
+	request(nethttp.MethodPut, "/sensor", `{"warmup_s":301}`, 400)
+	request(nethttp.MethodPut, "/sensor", `{"min_active_ms":10}`, 400)
+	request(nethttp.MethodPut, "/sensor", `{"cooldown_s":-1}`, 400)
+	request(nethttp.MethodPost, "/warmup/skip", ``, 204)
+	if store.skipCalls != 1 || notifier.events[len(notifier.events)-1].Type != "device_state" {
+		t.Fatalf("unexpected skip: %d %+v", store.skipCalls, notifier.events)
+	}
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true}`, 400)
 	request(nethttp.MethodPost, "/heartbeat", `{"alarm_active":true,"alarm_revision":3}`, 200)
 	if store.alarmReport == nil || !store.alarmReport.Active || store.alarmReport.Revision != 3 {
