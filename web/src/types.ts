@@ -1,17 +1,8 @@
 export type DetectionMode = 'normal' | 'continuous';
 export type DetectionKind = 'detection' | 'alarm_active';
-export type BuzzerSound =
-  'beep' | 'siren' | 'chime' | 'two_tone' | 'chirp' | 'alarm_clock' | 'space_cat';
+export type BuzzerSound = 'beep' | 'siren' | 'alarm_clock' | 'space_cat';
 
-export const buzzerSounds: BuzzerSound[] = [
-  'beep',
-  'siren',
-  'chime',
-  'two_tone',
-  'chirp',
-  'alarm_clock',
-  'space_cat',
-];
+export const buzzerSounds: BuzzerSound[] = ['beep', 'siren', 'alarm_clock', 'space_cat'];
 
 export interface Device extends DeviceConfig {
   device_id: string;

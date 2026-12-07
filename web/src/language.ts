@@ -62,9 +62,6 @@ const english = {
   sounds: {
     beep: 'Beep',
     siren: 'Siren',
-    chime: 'Chime',
-    two_tone: 'Two-tone',
-    chirp: 'Chirp',
     alarm_clock: 'Alarm clock',
     space_cat: 'Space Cat 8-bit',
   },
@@ -166,9 +163,6 @@ export const dashboardCopy: Record<Language, DashboardCopy> = {
     sounds: {
       beep: 'Bipe',
       siren: 'Sirene',
-      chime: 'Campainha',
-      two_tone: 'Dois tons',
-      chirp: 'Piado',
       alarm_clock: 'Despertador',
       space_cat: 'Gato Espacial 8-bit',
     },

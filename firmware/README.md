@@ -28,7 +28,7 @@ These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`.
 
 ### Sound presets
 
-Choose the buzzer sound on the dashboard: `beep`, `siren`, `chime`, `two_tone`, `chirp`, `alarm_clock`, or `space_cat`, an original 8-bit loop. The patterns stay between 2 and 3.5 kHz, near the buzzer's resonance, where it is loudest. Each pattern repeats every one or two seconds and plays for one second in Normal mode and until disarmed in Continuous detection.
+Choose the buzzer sound on the dashboard: `beep`, `siren`, `alarm_clock`, or `space_cat`, an original 8-bit loop. The patterns stay between 2 and 3.5 kHz, near the buzzer's resonance, where it is loudest. Each pattern repeats every one or two seconds and plays for one second in Normal mode and until disarmed in Continuous detection.
 
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 

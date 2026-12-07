@@ -81,8 +81,9 @@ void soundPresetsParseAndRepeat() {
   TEST_ASSERT_TRUE(parseSound("siren", sound));
   TEST_ASSERT_EQUAL(Sound::Siren, sound);
   TEST_ASSERT_FALSE(parseSound("unknown", sound));
+  TEST_ASSERT_FALSE(parseSound("chime", sound));
   TEST_ASSERT_EQUAL(Sound::Siren, sound);
-  TEST_ASSERT_EQUAL_STRING("two_tone", soundName(Sound::TwoTone));
+  TEST_ASSERT_EQUAL_STRING("alarm_clock", soundName(Sound::AlarmClock));
 
   TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Beep, -1));
   TEST_ASSERT_EQUAL_UINT16(2700, soundFrequency(Sound::Beep, 0));
@@ -90,13 +91,6 @@ void soundPresetsParseAndRepeat() {
   TEST_ASSERT_EQUAL_UINT16(2000, soundFrequency(Sound::Siren, 0));
   TEST_ASSERT_EQUAL_UINT16(3500, soundFrequency(Sound::Siren, 500));
   TEST_ASSERT_EQUAL_UINT16(2000, soundFrequency(Sound::Siren, 1000));
-  TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::Chime, 100));
-  TEST_ASSERT_EQUAL_UINT16(2637, soundFrequency(Sound::Chime, 300));
-  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Chime, 900));
-  TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::TwoTone, 0));
-  TEST_ASSERT_EQUAL_UINT16(2349, soundFrequency(Sound::TwoTone, 250));
-  TEST_ASSERT_EQUAL_UINT16(2700, soundFrequency(Sound::Chirp, 0));
-  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Chirp, 100));
   TEST_ASSERT_EQUAL_UINT16(2900, soundFrequency(Sound::AlarmClock, 420));
   TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::AlarmClock, 700));
   TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::SpaceCat, 0));
