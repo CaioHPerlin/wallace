@@ -26,9 +26,8 @@ constexpr int64_t DetectionRetryMs = 5000;
 constexpr int64_t EarliestUnixSeconds = 1577836800;
 constexpr uint16_t HttpTimeoutMs = 1500;
 constexpr unsigned DetectionQueueCapacity = 32;
-// Without a connection for this long after boot, the setup portal opens so the
-// board can be moved to a new network from a phone.
-constexpr int64_t SetupPortalAfterMs = 60000;
+// Holding BOOT opens the setup portal; the board never opens it on its own while
+// it has Wi-Fi settings, so a slow hotspot at a demo only delays the connection.
 constexpr int64_t SetupButtonHoldMs = 3000;
 constexpr uint8_t SetupButtonPin = 0;
 
@@ -291,11 +290,10 @@ void networkTask(void*) {
   AlarmStatus lastReported{false, 0, false, 0};
   AlarmReports reports;
 
-  bool everConnected = false;
   for (;;) {
     const int64_t nowMs = monotonicMs();
-    if (portalRequested || (!everConnected && nowMs >= SetupPortalAfterMs)) {
-      Serial.println(portalRequested ? "Setup button held" : "No Wi-Fi connection after 60 s");
+    if (portalRequested) {
+      Serial.println("Setup button held");
       runSetupPortal(network);
     }
     if (WiFi.status() != WL_CONNECTED) {
@@ -315,7 +313,6 @@ void networkTask(void*) {
     }
 
     if (!wasConnected) {
-      everConnected = true;
       connectionFlags.store(WiFiConnected);
       Serial.printf("Wi-Fi connected: %s\n", WiFi.localIP().toString().c_str());
       if (!sntpStarted) {

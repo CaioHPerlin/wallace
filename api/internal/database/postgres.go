@@ -48,7 +48,7 @@ var schemaStatements = []string{
 	`ALTER TABLE devices ADD COLUMN IF NOT EXISTS sensor_defaults jsonb`,
 	// New devices start in the latched alarm mode, labeled Normal on the dashboard.
 	`ALTER TABLE devices ALTER COLUMN mode SET DEFAULT 'continuous'`,
-	`UPDATE devices SET sound = 'beep' WHERE sound NOT IN ('beep', 'siren', 'alarm_clock', 'space_cat')`,
+	`UPDATE devices SET sound = 'beep' WHERE sound NOT IN ('beep', 'classic', 'siren', 'alarm_clock', 'space_cat')`,
 }
 
 type Postgres struct {

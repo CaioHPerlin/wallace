@@ -4,10 +4,11 @@
 #include <string.h>
 
 // Tone patterns for a passive buzzer. The values match the API's `sound` field.
-enum class Sound : uint8_t { Beep = 0, Siren = 1, AlarmClock = 2, SpaceCat = 3 };
-constexpr uint8_t SoundCount = 4;
+enum class Sound : uint8_t { Beep = 0, Siren = 1, AlarmClock = 2, SpaceCat = 3, Classic = 4 };
+constexpr uint8_t SoundCount = 5;
 
-constexpr const char* SoundNames[SoundCount] = {"beep", "siren", "alarm_clock", "space_cat"};
+constexpr const char* SoundNames[SoundCount] = {"beep", "siren", "alarm_clock", "space_cat",
+                                                "classic"};
 
 inline bool parseSound(const char* name, Sound& sound) {
   for (uint8_t i = 0; i < SoundCount; ++i) {
@@ -54,6 +55,9 @@ inline uint16_t soundFrequency(Sound sound, int64_t elapsedMs) {
       return s < 560 && s % 140 < 80 ? 2900 : 0;
     case Sound::SpaceCat:
       return SpaceCat[t / 125];
+    case Sound::Classic:
+      // An alarm bell: a fast two-note trill for 800 ms, then a short pause.
+      return s < 800 ? (s % 80 < 40 ? 3150 : 2750) : 0;
     case Sound::Beep:
     default:
       return s % 400 < 200 ? 2700 : 0;

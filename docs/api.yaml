@@ -560,7 +560,7 @@ components:
           enum: [normal, continuous]
         sound:
           type: string
-          enum: [beep, siren, alarm_clock, space_cat]
+          enum: [beep, classic, siren, alarm_clock, space_cat]
           description: Passive buzzer preset. Firmware built for an active buzzer ignores it.
           example: siren
     SensorTiming:

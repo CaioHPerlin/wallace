@@ -96,6 +96,11 @@ void soundPresetsParseAndRepeat() {
   TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::SpaceCat, 0));
   TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::SpaceCat, 1999));
   TEST_ASSERT_EQUAL_UINT16(3136, soundFrequency(Sound::SpaceCat, 2000));
+  TEST_ASSERT_EQUAL_UINT16(3150, soundFrequency(Sound::Classic, 0));
+  TEST_ASSERT_EQUAL_UINT16(2750, soundFrequency(Sound::Classic, 40));
+  TEST_ASSERT_EQUAL_UINT16(0, soundFrequency(Sound::Classic, 900));
+  TEST_ASSERT_TRUE(parseSound("classic", sound));
+  TEST_ASSERT_EQUAL(Sound::Classic, sound);
   TEST_ASSERT_TRUE(parseSound("space_cat", sound));
   TEST_ASSERT_EQUAL(Sound::SpaceCat, sound);
 }

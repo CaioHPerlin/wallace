@@ -28,7 +28,7 @@ These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`.
 
 ### Sound presets
 
-Choose the buzzer sound on the dashboard: `beep`, `siren`, `alarm_clock`, or `space_cat`, an original 8-bit loop. The patterns stay between 2 and 3.5 kHz, near the buzzer's resonance, where it is loudest. Each pattern repeats every one or two seconds and plays for one second in Normal mode and until disarmed in Continuous detection.
+Choose the buzzer sound on the dashboard: `classic` (an alarm-bell trill), `beep`, `siren`, `alarm_clock`, or `space_cat`, an original 8-bit loop. The patterns stay between 2 and 3.5 kHz, near the buzzer's resonance, where it is loudest. Each pattern repeats every one or two seconds and plays for one second in Normal mode and until disarmed in Continuous detection.
 
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
@@ -55,9 +55,9 @@ Edit `firmware/wallace/secrets.h` with the ESP32's 2.4 GHz Wi-Fi credentials, `h
 
 ### Setup portal
 
-The board can move to another network without USB. Hold **BOOT** for 3 seconds, or wait 60 seconds after power-on without a Wi-Fi connection, and the board opens an access point named `WallAce-Setup-XXXX` while the LED blinks slowly. Join it from a phone; the setup page opens automatically, or browse to `http://192.168.4.1`. Enter the 2.4 GHz network, its password, the computer's address as `make up` prints it (`http://` and `:8080` are added when omitted), and the API token, then save. The board restarts and connects.
+The board can move to another network without USB. Hold **BOOT** for 3 seconds and the board opens an access point named `WallAce-Setup-XXXX` while the LED blinks slowly. Join it from a phone; the setup page opens automatically, or browse to `http://192.168.4.1`. Enter the 2.4 GHz network, its password, the computer's address as `make up` prints it (`http://` and `:8080` are added when omitted), and the API token, then save. The board restarts and connects.
 
-Portal settings override `secrets.h` until the board is flashed with different `secrets.h` values. Without a save, the portal closes after five minutes and the board retries the saved network.
+Portal settings override `secrets.h` until the board is flashed with different `secrets.h` values. Without a save, the portal closes after five minutes and the board retries the saved network. The portal opens on its own only when the board has no Wi-Fi settings at all; otherwise the board keeps retrying the saved network.
 
 ### PlatformIO
 

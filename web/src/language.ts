@@ -60,6 +60,7 @@ const english = {
   sound: 'Sound',
   sounds: {
     beep: 'Beep',
+    classic: 'Classic alarm',
     siren: 'Siren',
     alarm_clock: 'Alarm clock',
     space_cat: 'Space Cat 8-bit',
@@ -160,6 +161,7 @@ export const dashboardCopy: Record<Language, DashboardCopy> = {
     sound: 'Som',
     sounds: {
       beep: 'Bipe',
+      classic: 'Alarme clássico',
       siren: 'Sirene',
       alarm_clock: 'Despertador',
       space_cat: 'Gato Espacial 8-bit',
