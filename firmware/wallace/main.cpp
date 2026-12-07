@@ -14,13 +14,8 @@
 #include "DetectionClock.h"
 #include "DetectionInput.h"
 #include "HardwareConfig.h"
+#include "SetupPortal.h"
 #include "SoundPreset.h"
-
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#include "secrets.example.h"
-#endif
 
 namespace {
 constexpr int64_t ConfigIntervalMs = 4000;
@@ -31,6 +26,11 @@ constexpr int64_t DetectionRetryMs = 5000;
 constexpr int64_t EarliestUnixSeconds = 1577836800;
 constexpr uint16_t HttpTimeoutMs = 1500;
 constexpr unsigned DetectionQueueCapacity = 32;
+// Without a connection for this long after boot, the setup portal opens so the
+// board can be moved to a new network from a phone.
+constexpr int64_t SetupPortalAfterMs = 60000;
+constexpr int64_t SetupButtonHoldMs = 3000;
+constexpr uint8_t SetupButtonPin = 0;
 
 constexpr uint32_t LedEnabled = 1 << 0;
 constexpr uint32_t BuzzerEnabled = 1 << 1;
@@ -84,6 +84,8 @@ uint32_t lastDisplayState = UINT32_MAX;
 AlarmState alarmState;
 
 QueueHandle_t detections = nullptr;
+NetworkSettings network;
+std::atomic<bool> portalRequested{false};
 std::atomic<uint32_t> connectionFlags{0};
 Preferences preferences;
 bool preferencesReady = false;
@@ -143,7 +145,7 @@ int apiRequest(const String& url, const char* body, String* response, DetectionC
   http.setConnectTimeout(HttpTimeoutMs);
   http.setTimeout(HttpTimeoutMs);
   http.setReuse(false);
-  http.addHeader("Authorization", String("Bearer ") + ApiToken);
+  http.addHeader("Authorization", String("Bearer ") + network.token);
   if (body != nullptr && body[0] != '\0') {
     http.addHeader("Content-Type", "application/json");
   }
@@ -255,7 +257,10 @@ void recordRequestStatus(const char* operation, int status, bool success) {
 }
 
 void networkTask(void*) {
-  String baseUrl(ApiBaseUrl);
+  if (portalRequested) {
+    runSetupPortal(network);
+  }
+  String baseUrl(network.apiUrl);
   while (baseUrl.endsWith("/")) {
     baseUrl.remove(baseUrl.length() - 1);
   }
@@ -266,7 +271,7 @@ void networkTask(void*) {
     Serial.printf("Wi-Fi station disconnected (reason %u)\n",
                   static_cast<unsigned>(info.wifi_sta_disconnected.reason));
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-  WiFi.begin(WifiSsid, WifiPassword);
+  WiFi.begin(network.ssid.c_str(), network.password.c_str());
   const String deviceId = WiFi.macAddress();
   const String deviceUrl = baseUrl + "/api/devices/" + deviceId;
   const String configUrl = deviceUrl + "/config";
@@ -286,8 +291,13 @@ void networkTask(void*) {
   AlarmStatus lastReported{false, 0, false, 0};
   AlarmReports reports;
 
+  bool everConnected = false;
   for (;;) {
     const int64_t nowMs = monotonicMs();
+    if (portalRequested || (!everConnected && nowMs >= SetupPortalAfterMs)) {
+      Serial.println(portalRequested ? "Setup button held" : "No Wi-Fi connection after 60 s");
+      runSetupPortal(network);
+    }
     if (WiFi.status() != WL_CONNECTED) {
       reports.reset();
       if (wasConnected) {
@@ -305,6 +315,7 @@ void networkTask(void*) {
     }
 
     if (!wasConnected) {
+      everConnected = true;
       connectionFlags.store(WiFiConnected);
       Serial.printf("Wi-Fi connected: %s\n", WiFi.localIP().toString().c_str());
       if (!sntpStarted) {
@@ -456,9 +467,11 @@ void setup() {
   }
 
   setupDisplay();
-  if (WifiSsid[0] == '\0' || ApiToken[0] == '\0' || !String(ApiBaseUrl).startsWith("http://")) {
-    Serial.println("Set Wi-Fi and HTTP API settings in wallace/secrets.h");
-    return;
+  pinMode(SetupButtonPin, INPUT_PULLUP);
+  network = loadNetworkSettings();
+  if (network.ssid.isEmpty() || !network.apiUrl.startsWith("http://")) {
+    Serial.println("No Wi-Fi settings; opening the setup portal");
+    portalRequested = true;
   }
   detections = xQueueCreate(DetectionQueueCapacity, sizeof(int64_t));
   if (detections == nullptr ||
@@ -502,7 +515,20 @@ void loop() {
 
   const bool normalAlert = alarmState.normalAlert(nowMs);
   const bool ledOn = (normalAlert || alarmState.active()) && (flags & LedEnabled);
-  digitalWrite(hardware::LedPin, ledOn ? HIGH : LOW);
+  // A slow blink tells the person at the device that the setup portal is open.
+  const bool setupBlink = setupPortalActive && (nowMs / 500) % 2 == 0;
+  digitalWrite(hardware::LedPin, ledOn || setupBlink ? HIGH : LOW);
+
+  static int64_t setupButtonSince = -1;
+  if (digitalRead(SetupButtonPin) == LOW) {
+    if (setupButtonSince < 0) {
+      setupButtonSince = nowMs;
+    } else if (nowMs - setupButtonSince >= SetupButtonHoldMs && !portalRequested) {
+      portalRequested = true;
+    }
+  } else {
+    setupButtonSince = -1;
+  }
   const bool sounding = alarmState.active() || (normalAlert && (flags & BuzzerEnabled));
   playTone(sounding ? soundFrequency(soundOf(flags), alarmState.alertElapsed(nowMs)) : 0);
   portENTER_CRITICAL(&deviceStateLock);
