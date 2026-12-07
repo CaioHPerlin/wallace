@@ -38,6 +38,30 @@ func TestDocsRoutes(t *testing.T) {
 	if !strings.Contains(uiResponse.Body.String(), `url: "/docs/openapi.yaml"`) {
 		t.Fatal("Swagger UI does not reference the OpenAPI endpoint")
 	}
+	if strings.Contains(uiResponse.Body.String(), "unpkg") {
+		t.Fatal("Swagger UI should not depend on unpkg")
+	}
+
+	for _, asset := range []struct {
+		path        string
+		contentType string
+	}{
+		{"/docs/swagger-ui.css", "text/css"},
+		{"/docs/swagger-ui-bundle.js", "text/javascript"},
+	} {
+		response := httptest.NewRecorder()
+		request := httptest.NewRequest(nethttp.MethodGet, asset.path, nil)
+		router.ServeHTTP(response, request)
+		if response.Code != nethttp.StatusOK {
+			t.Fatalf("%s status = %d, want %d", asset.path, response.Code, nethttp.StatusOK)
+		}
+		if contentType := response.Header().Get("Content-Type"); !strings.HasPrefix(contentType, asset.contentType) {
+			t.Fatalf("%s content type = %q, want %s", asset.path, contentType, asset.contentType)
+		}
+		if response.Body.Len() == 0 {
+			t.Fatalf("%s returned an empty body", asset.path)
+		}
+	}
 
 	specResponse := httptest.NewRecorder()
 	specRequest := httptest.NewRequest(nethttp.MethodGet, "/docs/openapi.yaml", nil)

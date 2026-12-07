@@ -193,7 +193,7 @@ Quando não houver roteador ou acesso à internet no local (por exemplo, em uma 
   O IP do PC nessa rede costuma ser `10.42.0.1`.
 - **Windows:** ative o *Hotspot Móvel* em **2.4 GHz** (o IP do PC costuma ser `192.168.137.1`; o Windows pode exigir uma conexão ativa para compartilhar — se não houver, use o hotspot do celular).
 
-> **Observações do modo offline:** O dashboard e a API funcionam integralmente sem internet. O relógio do ESP32 sincroniza a data/hora pelo cabeçalho HTTP `Date` das respostas da própria API. Apenas a interface do Swagger (`/docs`) carrega assets externos do `unpkg` e pode não renderizar sem internet.
+> **Observações do modo offline:** O dashboard, a API e a interface do Swagger (`/docs`) funcionam integralmente sem internet. O relógio do ESP32 sincroniza a data/hora pelo cabeçalho HTTP `Date` das respostas da própria API.
 
 ### Cenário C — ESP32 sem nenhuma rede
 

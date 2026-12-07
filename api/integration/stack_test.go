@@ -31,6 +31,8 @@ func TestGatewayRoutes(t *testing.T) {
 		{"/dashboard/test", http.StatusOK, "text/html", `id="root"`},
 		{"/docs", http.StatusOK, "text/html", "WallAce · API Explorer"},
 		{"/docs/", http.StatusOK, "text/html", "WallAce · API Explorer"},
+		{"/docs/swagger-ui.css", http.StatusOK, "text/css", ".swagger-ui"},
+		{"/docs/swagger-ui-bundle.js", http.StatusOK, "text/javascript", "SwaggerUIBundle"},
 		{"/docs/openapi.yaml", http.StatusOK, "application/yaml", "openapi: 3.1.0"},
 		{"/api/health/live", http.StatusOK, "application/json", `"status":"ok"`},
 		{"/api/devices", http.StatusUnauthorized, "application/json", `"error":"unauthorized"`},

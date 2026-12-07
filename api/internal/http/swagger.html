@@ -4,10 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>WallAce · API Explorer</title>
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/swagger-ui-dist@5.33.1/swagger-ui.css"
-    />
+    <link rel="stylesheet" href="/docs/swagger-ui.css" />
     <style>
       :root {
         color-scheme: light;
@@ -221,12 +218,12 @@ socket.addEventListener('close', () => console.log('WebSocket disconnected'));</
         </p>
       </details>
       <div id="load-error" class="error" role="alert" hidden>
-        Swagger UI could not load. Check your connection to unpkg and reload, or
+        Swagger UI could not load. Reload the page, or
         <a href="/docs/openapi.yaml">download the OpenAPI contract</a>.
       </div>
       <div id="swagger-ui"></div>
     </main>
-    <script src="https://unpkg.com/swagger-ui-dist@5.33.1/swagger-ui-bundle.js"></script>
+    <script src="/docs/swagger-ui-bundle.js"></script>
     <script>
       window.addEventListener("load", () => {
         const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
