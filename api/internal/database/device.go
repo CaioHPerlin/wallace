@@ -203,15 +203,15 @@ func (p *Postgres) ArmAfter(ctx context.Context, id string, delayS int64) error 
 	return err
 }
 
-// Disarm stops reacting to motion. An active alarm is silenced by advancing the
-// alarm revision, which the device applies on its next config poll.
+// Disarm stops reacting to motion. In continuous mode it also advances the alarm
+// revision, so the device ends an alarm the server may not have heard about yet.
 func (p *Postgres) Disarm(ctx context.Context, id string) error {
 	if err := p.ensureDevice(ctx, id); err != nil {
 		return err
 	}
 	_, err := p.pool.Exec(ctx, `UPDATE devices
 		SET armed = false, warmup_until = NULL,
-		    alarm_revision = alarm_revision + CASE WHEN alarm_active THEN 1 ELSE 0 END,
+		    alarm_revision = alarm_revision + CASE WHEN mode = 'continuous' THEN 1 ELSE 0 END,
 		    alarm_active = false, updated_at = now()
 		WHERE id = $1`, id)
 	return err

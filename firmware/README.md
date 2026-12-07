@@ -28,7 +28,7 @@ These are the board defaults in `SensorFiltering` in `wallace/HardwareConfig.h`.
 
 ### Sound presets
 
-Choose the buzzer sound on the dashboard: `beep`, `siren`, `chime`, or `two_tone`. Each pattern repeats every second and plays for one second in Normal mode and until rearmed in Continuous detection.
+Choose the buzzer sound on the dashboard: `beep`, `siren`, `chime`, or `two_tone`. Each pattern repeats every second and plays for one second in Normal mode and until disarmed in Continuous detection.
 
 The OLED defaults to 128 × 64, probes both `0x3C` and `0x3D` at startup, and can be left disconnected. Set `OledHeight` to `32` for a 128 × 32 display.
 
@@ -77,7 +77,7 @@ The serial monitor reports the station MAC, Wi-Fi connection, detections, and re
 
 A stable change to the active sensor level for at least 50 ms creates one detection. The sensor must return to the inactive level for at least 50 ms before it can detect another obstacle. Each detection starts a one-second alert for the enabled actuators. The firmware keeps sampling during the alert. A new detection restarts the timer. Both actuators are enabled by default. The last valid remote settings are saved to flash when they change and restored at startup.
 
-Continuous detection mode arms silently. After the first new detection, the buzzer pulses for 200 ms on and 200 ms off regardless of its Normal mode setting. The LED stays lit if enabled. The ESP32 sends an `alarm_active` update every five seconds while connected. Reconnects resume the interval without replaying missed updates. The alarm continues until rearmed or switched to Normal.
+Continuous detection mode arms silently. After the first new detection, the buzzer plays the chosen sound and the LED stays lit, each if enabled. The ESP32 sends an `alarm_active` update every five seconds while connected. Reconnects resume the interval without replaying missed updates. The alarm continues until the device is disarmed or switched to Normal. A disarmed device ignores motion; arming again, at once or after a countdown, restores detection.
 
 Rearming stops the alarm and waits for a clear sensor before accepting another approach. A restart restores the saved mode and starts silently. The ESP32 reports changes in alarm state and applied configuration revision immediately on the heartbeat endpoint. Use the dashboard's per-device clear button to remove history independently of the live alarm.
 
@@ -90,8 +90,8 @@ Local detection and alerts continue during network outages. The device keeps 32 
 Run the native tests with `make fw-test`.
 
 1. Open the dashboard at `http://localhost:5173`. Confirm the ESP32 appears online with the MAC shown on serial.
-2. Move a hand close to the sensor and hold it there for more than one second. Confirm one dashboard event, one history entry, and a one-second alert from the LED and buzzer. Move away, then approach again to confirm the sensor rearms.
+2. Move a hand close to the sensor and hold it there for more than one second. Confirm one dashboard event, one history entry, and a one-second alert from the LED and buzzer. Move away, then approach again to confirm a second detection.
 3. Toggle LED and buzzer independently, wait for the next poll, and repeat the detection. Check that events continue with both actuators disabled.
 4. Interrupt Wi-Fi, trigger a detection, and reconnect. Confirm the configured local alerts still work and the queued event reaches the dashboard with its original detection time. Restart while offline to verify the actuator settings are restored.
 5. Repeat with the OLED disconnected at startup. Verify that the sensor, actuators, and dashboard still work.
-6. Select **Detecção constante**. Verify a quiet armed state, then trigger an alarm and remove the obstacle. Confirm the pulsed buzzer and five-second updates. Click **Rearmar alarme** while the beam is blocked. After it goes quiet, clear the beam and approach again. Check the buzzer's current rating before an extended bench test.
+6. Select **Detecção constante**. Verify a quiet armed state, then trigger an alarm and remove the obstacle. Confirm the pulsed buzzer and five-second updates. Click **Desarmar** and confirm the alarm goes quiet, then arm again and approach. Check the buzzer's current rating before an extended bench test.

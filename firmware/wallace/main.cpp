@@ -518,8 +518,11 @@ void loop() {
     }
   }
 
-  const bool normalAlert = alarmState.normalAlert(nowMs);
-  const bool ledOn = (normalAlert || alarmState.active()) && (flags & LedEnabled);
+  // Disarming silences an alarm at once, before the new revision arrives.
+  const bool armed = !(flags & Disarmed);
+  const bool alarmActive = armed && alarmState.active();
+  const bool normalAlert = armed && alarmState.normalAlert(nowMs);
+  const bool ledOn = (normalAlert || alarmActive) && (flags & LedEnabled);
   // A slow blink tells the person at the device that the setup portal is open.
   const bool setupBlink = setupPortalActive && (nowMs / 500) % 2 == 0;
   digitalWrite(hardware::LedPin, ledOn || setupBlink ? HIGH : LOW);
@@ -534,10 +537,10 @@ void loop() {
   } else {
     setupButtonSince = -1;
   }
-  const bool sounding = alarmState.active() || (normalAlert && (flags & BuzzerEnabled));
+  const bool sounding = (alarmActive || normalAlert) && (flags & BuzzerEnabled);
   playTone(sounding ? soundFrequency(soundOf(flags), alarmState.alertElapsed(nowMs)) : 0);
   portENTER_CRITICAL(&deviceStateLock);
-  alarmStatus = {alarmState.active(), config.revision, sensor.warmingUp(nowMs),
+  alarmStatus = {alarmActive, config.revision, sensor.warmingUp(nowMs),
                  static_cast<uint32_t>((sensor.warmupRemainingMs(nowMs) + 999) / 1000)};
   portEXIT_CRITICAL(&deviceStateLock);
   updateDisplay(flags | connectionFlags.load() | (sensor.active() ? ObstaclePresent : 0));

@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react';
 import { dashboardCopy } from './language';
 import type { Language } from './language';
-import { buzzerSounds } from './types';
 import { warmupSecondsLeft } from './warmup';
-import SensorSettingsDialog from './SensorSettingsDialog';
-import type {
-  BuzzerSound,
-  Detection,
-  DetectionMode,
-  Device,
-  DeviceConfigUpdate,
-  SensorTiming,
-} from './types';
+import { groupTriggers } from './history';
+import DeviceSettingsDialog from './DeviceSettingsDialog';
+import type { Detection, Device, DeviceConfigUpdate, SensorTiming } from './types';
 
 interface DeviceCardProps {
   device: Device;
@@ -49,7 +42,6 @@ export default function DeviceCard({
 }: DeviceCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(device.name);
-  const [savingConfig, setSavingConfig] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [arming, setArming] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -70,9 +62,9 @@ export default function DeviceCard({
   }, [warmupUntil]);
 
   const copy = dashboardCopy[language];
-  const displayName = device.name || device.device_id;
-  const continuous = device.mode === 'continuous';
+  const displayName = device.name || copy.unnamedSensor;
   const armed = device.armed !== false;
+  const triggers = groupTriggers(detections).slice(0, 10);
   const formatTimestamp = (ts: number | null) =>
     ts === null ? copy.never : new Date(ts * 1000).toLocaleTimeString(language);
 
@@ -88,20 +80,9 @@ export default function DeviceCard({
     }
   };
 
-  const saveConfig = async (changes: Partial<DeviceConfigUpdate>) => {
-    setSavingConfig(true);
-    setActionError(null);
-    try {
-      await onUpdateConfig(device.device_id, {
-        led_enabled: device.led_enabled,
-        buzzer_enabled: device.buzzer_enabled,
-        ...changes,
-      });
-    } catch {
-      setActionError('saveError');
-    } finally {
-      setSavingConfig(false);
-    }
+  const saveSettings = async (config: DeviceConfigUpdate, timing: SensorTiming) => {
+    await onUpdateConfig(device.device_id, config);
+    await onUpdateSensorTiming(device.device_id, timing);
   };
 
   const clearHistory = async () => {
@@ -231,13 +212,11 @@ export default function DeviceCard({
       </div>
 
       {settingsOpen && (
-        <SensorSettingsDialog
-          open
-          timing={device}
-          defaults={device.sensor_defaults ?? null}
+        <DeviceSettingsDialog
+          device={device}
           copy={copy}
           onClose={() => setSettingsOpen(false)}
-          onSave={(timing) => onUpdateSensorTiming(device.device_id, timing)}
+          onSave={saveSettings}
         />
       )}
       <div className={`device-alarm ${alerting ? 'is-sounding' : 'is-warmup'}`}>
@@ -286,71 +265,30 @@ export default function DeviceCard({
 
       {selected && (
         <div className="device-details">
-          <div className="device-controls">
-            <label className="device-mode">
-              <span>{copy.mode}</span>
-              <select
-                value={device.mode ?? 'normal'}
-                disabled={!device.alarm_supported || savingConfig}
-                onChange={(event) => void saveConfig({ mode: event.target.value as DetectionMode })}
-              >
-                <option value="normal">{copy.normal}</option>
-                <option value="continuous">{copy.continuous}</option>
-              </select>
-            </label>
-            <label className="device-mode">
-              <span>{copy.sound}</span>
-              <select
-                value={device.sound ?? 'beep'}
-                disabled={savingConfig}
-                onChange={(event) => void saveConfig({ sound: event.target.value as BuzzerSound })}
-              >
-                {buzzerSounds.map((sound) => (
-                  <option key={sound} value={sound}>
-                    {copy.sounds[sound]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={device.led_enabled}
-                disabled={savingConfig}
-                onChange={() => void saveConfig({ led_enabled: !device.led_enabled })}
-              />
-              <span>LED</span>
-            </label>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={device.buzzer_enabled}
-                disabled={savingConfig || continuous}
-                onChange={() => void saveConfig({ buzzer_enabled: !device.buzzer_enabled })}
-              />
-              <span>{copy.buzzer}</span>
-            </label>
-            <span className="device-heartbeat">
-              {copy.lastHeartbeat}: {formatTimestamp(device.last_heartbeat)}
-            </span>
-          </div>
-          {continuous && <p className="device-mode-note">{copy.buzzerNote}</p>}
+          <p className="device-heartbeat">
+            {copy.lastHeartbeat}: {formatTimestamp(device.last_heartbeat)}
+          </p>
           {!device.alarm_supported && <p className="device-mode-note">{copy.updateNote}</p>}
           {!device.online && <p className="device-mode-note">{copy.reconnectNote}</p>}
 
           <div className="detection-list">
-            <h3>{copy.recentDetections}</h3>
-            {detections.length === 0 ? (
-              <p className="empty">{copy.noDetections}</p>
+            <h3>{copy.recentTriggers}</h3>
+            {triggers.length === 0 ? (
+              <p className="empty">{copy.noTriggers}</p>
             ) : (
               <ul>
-                {detections.map((detection) => (
-                  <li key={detection.id}>
+                {triggers.map((trigger) => (
+                  <li key={trigger.id}>
                     <span>
-                      {detection.kind === 'alarm_active' ? copy.alarmActive : copy.detection}
+                      {copy.trigger}
+                      {trigger.end > trigger.start && (
+                        <small className="trigger-duration">
+                          {copy.lasted(trigger.end - trigger.start)}
+                        </small>
+                      )}
                     </span>
-                    <time dateTime={new Date(detection.ts * 1000).toISOString()}>
-                      {formatTimestamp(detection.ts)}
+                    <time dateTime={new Date(trigger.start * 1000).toISOString()}>
+                      {formatTimestamp(trigger.start)}
                     </time>
                   </li>
                 ))}

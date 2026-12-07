@@ -1073,3 +1073,33 @@ h2 {
     display: none;
   }
 }
+
+.settings-section {
+  margin-top: 28px;
+}
+
+.settings-field select {
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #1d231e;
+  color: #eff3ec;
+  font: inherit;
+}
+
+.settings-field input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+}
+
+.trigger-duration {
+  margin-left: 10px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.device-details .device-heartbeat {
+  margin: 14px 0 0;
+  color: var(--muted);
+}
