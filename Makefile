@@ -1,6 +1,6 @@
 # Shortcuts for the WallAce stack, firmware, and checks. Run `make help` for the list.
 
-ENV ?= esp32dev-prototype
+ENV ?= esp32dev-pir-passive
 PORT ?=
 API_URL ?= http://localhost:8080
 API_TOKEN ?= $(or $(shell sed -n 's/^API_TOKEN=//p' .env 2>/dev/null),dev-token)
