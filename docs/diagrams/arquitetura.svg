@@ -18,8 +18,8 @@
   <text x="60" y="158" font-size="18" font-weight="700" fill="#334155">Dispositivo (Borda)</text>
 
   <!-- Servidor (Docker Compose) container -->
-  <rect x="780" y="120" width="520" height="690" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" stroke-dasharray="9 6"/>
-  <text x="805" y="158" font-size="18" font-weight="700" fill="#334155">Servidor (Docker Compose)</text>
+  <rect x="765" y="120" width="555" height="690" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2" stroke-dasharray="9 6"/>
+  <text x="790" y="158" font-size="18" font-weight="700" fill="#334155">Servidor (Docker Compose)</text>
 
   <!-- Peripherals above ESP32 -->
   <rect x="60" y="200" width="160" height="76" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
@@ -47,21 +47,25 @@
   <text x="392.5" y="670" text-anchor="middle" font-size="19" font-weight="700" fill="#14532d">OLED</text>
 
   <!-- API Go box -->
-  <rect x="805" y="400" width="200" height="96" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
-  <text x="905" y="456" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">API Go</text>
+  <rect x="790" y="400" width="190" height="96" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="885" y="456" text-anchor="middle" font-size="22" font-weight="700" fill="#1e3a8a">API Go</text>
 
   <!-- PostgreSQL cylinder -->
-  <path d="M 815 635 L 815 700 A 90 15 0 0 0 995 700 L 995 635 Z" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
-  <ellipse cx="905" cy="635" rx="90" ry="15" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
-  <text x="905" y="680" text-anchor="middle" font-size="20" font-weight="700" fill="#4c1d95">PostgreSQL</text>
+  <path d="M 795 635 L 795 700 A 90 15 0 0 0 975 700 L 975 635 Z" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <ellipse cx="885" cy="635" rx="90" ry="15" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="885" y="680" text-anchor="middle" font-size="20" font-weight="700" fill="#4c1d95">PostgreSQL</text>
 
   <!-- Caddy box -->
-  <rect x="1120" y="400" width="155" height="96" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5"/>
+  <rect x="1105" y="400" width="185" height="96" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5"/>
   <text x="1197.5" y="456" text-anchor="middle" font-size="22" font-weight="700" fill="#7c2d12">Caddy</text>
 
-  <!-- Dashboard React box -->
-  <rect x="1390" y="400" width="180" height="96" rx="14" fill="#ecfeff" stroke="#0891b2" stroke-width="2.5"/>
-  <text x="1480" y="455" text-anchor="middle" font-size="20" font-weight="700" fill="#164e63">Dashboard React</text>
+  <!-- Dashboard React box directly below Caddy (inside Docker Compose) -->
+  <rect x="1097.5" y="625" width="200" height="86" rx="14" fill="#ecfeff" stroke="#0891b2" stroke-width="2.5"/>
+  <text x="1197.5" y="675" text-anchor="middle" font-size="20" font-weight="700" fill="#164e63">Dashboard React</text>
+
+  <!-- Navegador box outside Docker Compose -->
+  <rect x="1420" y="400" width="150" height="96" rx="14" fill="#f1f5f9" stroke="#475569" stroke-width="2.5"/>
+  <text x="1495" y="455" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">Navegador</text>
 
   <!-- Arrows inside Dispositivo -->
   <line x1="140" y1="276" x2="140" y2="396" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
@@ -77,18 +81,22 @@
   <line x1="392.5" y1="496" x2="392.5" y2="621" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
 
   <!-- ESP32 <-> API Go -->
-  <line x1="439" y1="448" x2="801" y2="448" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <text x="625" y="430" text-anchor="middle" font-size="16" font-weight="600" fill="#334155">HTTP (Wi-Fi)</text>
+  <line x1="439" y1="448" x2="786" y2="448" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="618" y="430" text-anchor="middle" font-size="16" font-weight="600" fill="#334155">HTTP (Wi-Fi)</text>
 
   <!-- API Go <-> PostgreSQL -->
-  <line x1="905" y1="500" x2="905" y2="616" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <text x="922" y="564" font-size="16" font-weight="600" fill="#334155">SQL</text>
+  <line x1="885" y1="500" x2="885" y2="616" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="900" y="564" font-size="16" font-weight="600" fill="#334155">SQL</text>
 
   <!-- API Go <-> Caddy -->
-  <line x1="1009" y1="448" x2="1116" y2="448" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <text x="1062.5" y="430" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">HTTP / WS</text>
+  <line x1="984" y1="448" x2="1101" y2="448" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="1042.5" y="430" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">HTTP / WS</text>
 
-  <!-- Caddy <-> Dashboard React -->
-  <line x1="1279" y1="448" x2="1386" y2="448" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <text x="1345" y="430" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">HTTP / WS</text>
+  <!-- Caddy -> Dashboard React -->
+  <line x1="1197.5" y1="496" x2="1197.5" y2="621" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="1212" y="564" font-size="15" font-weight="600" fill="#334155">estáticos</text>
+
+  <!-- Caddy <-> Navegador -->
+  <line x1="1294" y1="448" x2="1416" y2="448" stroke="#334155" stroke-width="2.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="1370" y="430" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">HTTP / WS</text>
 </svg>
