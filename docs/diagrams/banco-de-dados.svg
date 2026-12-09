@@ -136,16 +136,16 @@
   <text x="1004" y="413" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">kind</text>
   <text x="1496" y="413" text-anchor="end" font-size="14" fill="#475569">text NOT NULL (&apos;detection&apos; / &apos;alarm_active&apos;)</text>
 
-  <!-- Orthogonal ER relationship: devices.id (670, 210) -> (775, 210) -> (775, 336) -> detections.device_id (940, 336) -->
-  <polyline points="670,210 775,210 775,336 940,336" fill="none" stroke="#334155" stroke-width="2.5"/>
+  <!-- Orthogonal ER relationship: devices.id (670, 210) -> (745, 210) -> (745, 336) -> detections.device_id (940, 336) -->
+  <polyline points="670,210 745,210 745,336 940,336" fill="none" stroke="#334155" stroke-width="2.5"/>
   <!-- One (1) marker near devices -->
   <line x1="686" y1="200" x2="686" y2="220" stroke="#334155" stroke-width="2.5"/>
   <!-- Crow's foot (N) marker at detections -->
   <line x1="922" y1="336" x2="940" y2="326" stroke="#334155" stroke-width="2.5"/>
   <line x1="922" y1="336" x2="940" y2="346" stroke="#334155" stroke-width="2.5"/>
 
-  <text x="790" y="264" font-size="16" font-weight="700" fill="#0f172a">1 : N</text>
-  <text x="790" y="286" font-size="13" font-weight="600" fill="#475569">ON DELETE CASCADE</text>
+  <text x="762" y="264" font-size="16" font-weight="700" fill="#0f172a">1 : N</text>
+  <text x="762" y="286" font-size="13" font-weight="600" fill="#475569">ON DELETE CASCADE</text>
 
   <!-- Legend / Notes card -->
   <rect x="940" y="500" width="580" height="235" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
