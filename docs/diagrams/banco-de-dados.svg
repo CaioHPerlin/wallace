@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <rect width="1600" height="900" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="800" y="54" text-anchor="middle" font-size="30" font-weight="700" fill="#0f172a">Modelo de Banco de Dados (PostgreSQL)</text>
+  <text x="800" y="84" text-anchor="middle" font-size="16" fill="#475569">Esquema relacional criado automaticamente pela API na inicialização</text>
+
+  <!-- Table: devices -->
+  <rect x="80" y="135" width="590" height="700" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2.5"/>
+  <path d="M 80 149 A 14 14 0 0 1 94 135 L 656 135 A 14 14 0 0 1 670 149 L 670 185 L 80 185 Z" fill="#ede9fe"/>
+  <line x1="80" y1="185" x2="670" y2="185" stroke="#7c3aed" stroke-width="2"/>
+  <text x="104" y="168" font-size="21" font-weight="700" fill="#4c1d95">devices</text>
+  <text x="646" y="167" text-anchor="end" font-size="14" font-weight="600" fill="#5b21b6">20 colunas</text>
+
+  <!-- devices rows (y starts at 195, step 31) -->
+  <!-- Row 0: id (PK) -->
+  <rect x="82" y="195" width="586" height="31" fill="#faf5ff"/>
+  <rect x="98" y="201" width="34" height="19" rx="5" fill="#7c3aed"/>
+  <text x="115" y="215" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">PK</text>
+  <text x="144" y="215" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700" fill="#0f172a">id</text>
+  <text x="646" y="215" text-anchor="end" font-size="14" fill="#4c1d95">text · MAC do ESP32</text>
+
+  <!-- Row 1: name -->
+  <text x="144" y="246" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">name</text>
+  <text x="646" y="246" text-anchor="end" font-size="14" fill="#475569">text NOT NULL</text>
+
+  <!-- Row 2: led_enabled -->
+  <rect x="82" y="257" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="277" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">led_enabled</text>
+  <text x="646" y="277" text-anchor="end" font-size="14" fill="#475569">boolean NOT NULL (true)</text>
+
+  <!-- Row 3: buzzer_enabled -->
+  <text x="144" y="308" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">buzzer_enabled</text>
+  <text x="646" y="308" text-anchor="end" font-size="14" fill="#475569">boolean NOT NULL (true)</text>
+
+  <!-- Row 4: mode -->
+  <rect x="82" y="319" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="339" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">mode</text>
+  <text x="646" y="339" text-anchor="end" font-size="14" fill="#475569">text NOT NULL (&apos;continuous&apos;)</text>
+
+  <!-- Row 5: sound -->
+  <text x="144" y="370" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">sound</text>
+  <text x="646" y="370" text-anchor="end" font-size="14" fill="#475569">text NOT NULL (&apos;beep&apos;)</text>
+
+  <!-- Row 6: armed -->
+  <rect x="82" y="381" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="401" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">armed</text>
+  <text x="646" y="401" text-anchor="end" font-size="14" fill="#475569">boolean NOT NULL (true)</text>
+
+  <!-- Row 7: arm_revision -->
+  <text x="144" y="432" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">arm_revision</text>
+  <text x="646" y="432" text-anchor="end" font-size="14" fill="#475569">bigint NOT NULL (0)</text>
+
+  <!-- Row 8: arm_delay_s -->
+  <rect x="82" y="443" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="463" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">arm_delay_s</text>
+  <text x="646" y="463" text-anchor="end" font-size="14" fill="#475569">integer NOT NULL (0)</text>
+
+  <!-- Row 9: alarm_active -->
+  <text x="144" y="494" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">alarm_active</text>
+  <text x="646" y="494" text-anchor="end" font-size="14" fill="#475569">boolean NOT NULL (false)</text>
+
+  <!-- Row 10: alarm_revision -->
+  <rect x="82" y="505" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="525" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">alarm_revision</text>
+  <text x="646" y="525" text-anchor="end" font-size="14" fill="#475569">bigint NOT NULL (0)</text>
+
+  <!-- Row 11: applied_alarm_revision -->
+  <text x="144" y="556" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">applied_alarm_revision</text>
+  <text x="646" y="556" text-anchor="end" font-size="14" fill="#475569">bigint</text>
+
+  <!-- Row 12: last_heartbeat -->
+  <rect x="82" y="567" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="587" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">last_heartbeat</text>
+  <text x="646" y="587" text-anchor="end" font-size="14" fill="#475569">bigint</text>
+
+  <!-- Row 13: warmup_until -->
+  <text x="144" y="618" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">warmup_until</text>
+  <text x="646" y="618" text-anchor="end" font-size="14" fill="#475569">bigint</text>
+
+  <!-- Row 14: warmup_s -->
+  <rect x="82" y="629" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="649" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">warmup_s</text>
+  <text x="646" y="649" text-anchor="end" font-size="14" fill="#475569">integer</text>
+
+  <!-- Row 15: min_active_ms -->
+  <text x="144" y="680" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">min_active_ms</text>
+  <text x="646" y="680" text-anchor="end" font-size="14" fill="#475569">integer</text>
+
+  <!-- Row 16: cooldown_s -->
+  <rect x="82" y="691" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="711" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">cooldown_s</text>
+  <text x="646" y="711" text-anchor="end" font-size="14" fill="#475569">integer</text>
+
+  <!-- Row 17: sensor_defaults -->
+  <text x="144" y="742" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">sensor_defaults</text>
+  <text x="646" y="742" text-anchor="end" font-size="14" fill="#475569">jsonb</text>
+
+  <!-- Row 18: created_at -->
+  <rect x="82" y="753" width="586" height="31" fill="#f8fafc"/>
+  <text x="144" y="773" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">created_at</text>
+  <text x="646" y="773" text-anchor="end" font-size="14" fill="#475569">timestamptz NOT NULL</text>
+
+  <!-- Row 19: updated_at -->
+  <text x="144" y="804" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">updated_at</text>
+  <text x="646" y="804" text-anchor="end" font-size="14" fill="#475569">timestamptz NOT NULL</text>
+
+  <!-- Table: detections -->
+  <rect x="940" y="220" width="580" height="220" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+  <path d="M 940 234 A 14 14 0 0 1 954 220 L 1506 220 A 14 14 0 0 1 1520 234 L 1520 270 L 940 270 Z" fill="#eff6ff"/>
+  <line x1="940" y1="270" x2="1520" y2="270" stroke="#2563eb" stroke-width="2"/>
+  <text x="964" y="253" font-size="21" font-weight="700" fill="#1e3a8a">detections</text>
+  <text x="1496" y="252" text-anchor="end" font-size="14" font-weight="600" fill="#1d4ed8">4 colunas</text>
+
+  <!-- detections rows (y starts at 282, step 36) -->
+  <!-- Row 0: id (PK) -->
+  <rect x="942" y="282" width="576" height="36" fill="#f8fafc"/>
+  <rect x="958" y="290" width="34" height="20" rx="5" fill="#2563eb"/>
+  <text x="975" y="304" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">PK</text>
+  <text x="1004" y="305" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700" fill="#0f172a">id</text>
+  <text x="1496" y="305" text-anchor="end" font-size="14" fill="#475569">uuid · gen_random_uuid()</text>
+
+  <!-- Row 1: device_id (FK) -->
+  <rect x="942" y="318" width="576" height="36" fill="#eff6ff"/>
+  <rect x="958" y="326" width="34" height="20" rx="5" fill="#0891b2"/>
+  <text x="975" y="340" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">FK</text>
+  <text x="1004" y="341" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700" fill="#0f172a">device_id</text>
+  <text x="1496" y="341" text-anchor="end" font-size="14" fill="#1e3a8a">text NOT NULL · → devices(id)</text>
+
+  <!-- Row 2: ts -->
+  <text x="1004" y="377" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">ts</text>
+  <text x="1496" y="377" text-anchor="end" font-size="14" fill="#475569">bigint NOT NULL (Unix s)</text>
+
+  <!-- Row 3: kind -->
+  <rect x="942" y="390" width="576" height="36" fill="#f8fafc"/>
+  <text x="1004" y="413" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#0f172a">kind</text>
+  <text x="1496" y="413" text-anchor="end" font-size="14" fill="#475569">text NOT NULL (&apos;detection&apos; / &apos;alarm_active&apos;)</text>
+
+  <!-- Orthogonal ER relationship: devices.id (670, 210) -> (775, 210) -> (775, 336) -> detections.device_id (940, 336) -->
+  <polyline points="670,210 775,210 775,336 940,336" fill="none" stroke="#334155" stroke-width="2.5"/>
+  <!-- One (1) marker near devices -->
+  <line x1="686" y1="200" x2="686" y2="220" stroke="#334155" stroke-width="2.5"/>
+  <!-- Crow's foot (N) marker at detections -->
+  <line x1="922" y1="336" x2="940" y2="326" stroke="#334155" stroke-width="2.5"/>
+  <line x1="922" y1="336" x2="940" y2="346" stroke="#334155" stroke-width="2.5"/>
+
+  <text x="790" y="264" font-size="16" font-weight="700" fill="#0f172a">1 : N</text>
+  <text x="790" y="286" font-size="13" font-weight="600" fill="#475569">ON DELETE CASCADE</text>
+
+  <!-- Legend / Notes card -->
+  <rect x="940" y="500" width="580" height="235" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="968" y="538" font-size="18" font-weight="700" fill="#0f172a">Notas do Modelo</text>
+
+  <rect x="968" y="560" width="34" height="20" rx="5" fill="#7c3aed"/>
+  <text x="985" y="574" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">PK</text>
+  <text x="1014" y="575" font-size="14.5" fill="#334155">Chave primária (endereço MAC em devices; UUID em detections)</text>
+
+  <rect x="968" y="596" width="34" height="20" rx="5" fill="#0891b2"/>
+  <text x="985" y="610" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">FK</text>
+  <text x="1014" y="611" font-size="14.5" fill="#334155">Chave estrangeira com ON DELETE CASCADE</text>
+
+  <text x="968" y="652" font-size="14.5" fill="#334155">• Registro automático: dispositivos são criados no primeiro contato</text>
+  <text x="980" y="674" font-size="14" fill="#475569">(heartbeat, leitura de config ou detecção, via ensureDevice).</text>
+  <text x="968" y="706" font-size="14.5" fill="#334155">• Presença online calculada na API: last_heartbeat dentro de 60 s.</text>
+</svg>

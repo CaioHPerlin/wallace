@@ -39,7 +39,7 @@ The firmware uses the device routes in the [OpenAPI contract](docs/api.yaml). Se
 
 ![Arquitetura do WallAce](docs/diagrams/arquitetura.svg)
 
-> Para slides e apresentações, os diagramas em alta resolução (`1920 px`) também estão disponíveis em [`docs/diagrams/`](docs/diagrams/): [`arquitetura.png`](docs/diagrams/arquitetura.png), [`rede-com-e-sem-wifi.png`](docs/diagrams/rede-com-e-sem-wifi.png) e [`ciclo-deteccao-comando.png`](docs/diagrams/ciclo-deteccao-comando.png).
+> Para slides e apresentações, os diagramas em alta resolução (`1920 px`) também estão disponíveis em [`docs/diagrams/`](docs/diagrams/): [`arquitetura.png`](docs/diagrams/arquitetura.png), [`banco-de-dados.png`](docs/diagrams/banco-de-dados.png), [`comunicacao-autenticacao.png`](docs/diagrams/comunicacao-autenticacao.png), [`rede-com-e-sem-wifi.png`](docs/diagrams/rede-com-e-sem-wifi.png) e [`ciclo-deteccao-comando.png`](docs/diagrams/ciclo-deteccao-comando.png).
 
 O Compose executa API, dashboard/Caddy e banco. O firmware é desenvolvido e gravado separadamente no ESP32.
 
@@ -57,6 +57,12 @@ O Compose executa API, dashboard/Caddy e banco. O firmware é desenvolvido e gra
 Ao mudar um toggle, o dashboard envia `PUT /api/devices/{device_id}/config`. A API salva os valores, e o ESP32 os busca com `GET` na mesma rota a cada **3–5 segundos**. Por isso, a mudança pode levar alguns segundos para chegar ao hardware.
 
 O ESP32 deve enviar `POST /api/devices/{device_id}/heartbeat` a cada **15–30 segundos**. A API considera o dispositivo online quando o último heartbeat tem até **60 segundos**. O dashboard consulta a lista de dispositivos a cada **5 segundos**, atualizando presença e configurações. Atualmente, o WebSocket transmite apenas detecções.
+
+### Banco de dados
+
+![Modelo de banco de dados](docs/diagrams/banco-de-dados.svg)
+
+O PostgreSQL armazena os dispositivos na tabela `devices` (identificados pelo MAC de fábrica do ESP32) e o histórico de eventos em `detections` (relação `1:N` com `ON DELETE CASCADE`).
 
 ## Configuração do Zero em Qualquer PC
 
@@ -212,6 +218,8 @@ Se o Wi-Fi cair ou não houver servidor disponível, o ESP32 continua operando l
 | Placa travada ou comportamento atípico | Conecte via USB e regrave o firmware com `make flash` (ou PlatformIO / Arduino IDE conforme [firmware/README.md](firmware/README.md)). |
 
 ### Acesso e autenticação
+
+![Comunicação e autenticação](docs/diagrams/comunicacao-autenticacao.svg)
 
 Não há cadastro de usuário nem login com senha. As rotas `/api/devices` usam um token compartilhado: `Authorization: Bearer <API_TOKEN>`.
 
